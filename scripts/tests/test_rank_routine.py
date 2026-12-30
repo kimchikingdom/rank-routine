@@ -218,3 +218,27 @@ def test_no_hardcoded_rankings_in_code():
     for name in ("fetch_data.py", "build_site.py", "derive.py", "config.py"):
         src = (ROOT / "scripts" / name).read_text(encoding="utf-8")
         assert "스타벅스" not in src and "갯마을" not in src, name
+
+
+def test_all_internal_links_resolve():
+    import urllib.parse
+
+    broken = []
+    total = 0
+    for p in DOCS.rglob("*.html"):
+        if p.name == "404.html":
+            continue
+        for m in re.finditer(r'(?:href|src)="([^"]+)"', p.read_text(encoding="utf-8")):
+            u = m.group(1)
+            if u.startswith(("http", "mailto:", "#", "data:", "pickle:")):
+                continue
+            total += 1
+            path = urllib.parse.unquote(u.split("#")[0].split("?")[0])
+            if not path:
+                continue
+            tgt = (p.parent / path).resolve()
+            ok = (tgt / "index.html").exists() if path.endswith("/") else tgt.exists()
+            if not ok:
+                broken.append((str(p.relative_to(DOCS)), u))
+    assert total > 5000
+    assert not broken, broken[:10]

@@ -265,9 +265,9 @@ class Site:
         self.og_home()
 
     def build_categories(self) -> None:
-        cards = [self.slot_card(s, "../../") for s in self.slots]
+        cards = [self.slot_card(s, "../") for s in self.slots]
         for c in cards:
-            c["path"] = f"c/{c['category']}/"
+            c["path"] = f"../c/{c['category']}/"
         ctx = self.base_ctx(
             "categories/",
             title="루틴 종류 — 16가지 슬롯 | 랭크 루틴",

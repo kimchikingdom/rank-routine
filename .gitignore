@@ -5,3 +5,4 @@ data/raw/
 data/fetch.log
 data/fetch.pid
 .DS_Store
+demo/
