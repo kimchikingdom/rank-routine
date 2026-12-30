@@ -45,7 +45,15 @@ class Site:
         self.methodology = snapshot.get("methodology_version")
         self.prev_start = (date.fromisoformat(self.week_start) - timedelta(days=7)).isoformat()
         fetched = snapshot.get("fetched_at", "")
-        self.fetched_label = fetched[:16].replace("T", " ") + " UTC" if fetched else ""
+        if fetched:
+            try:
+                utc = datetime.strptime(fetched[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+                kst = utc + timedelta(hours=9)
+                self.fetched_label = kst.strftime("%Y-%m-%d %H:%M") + " KST"
+            except ValueError:
+                self.fetched_label = fetched[:16].replace("T", " ") + " UTC"
+        else:
+            self.fetched_label = ""
         self.today_kst = derive.kst_today()
         self.today_index = (self.today_kst.weekday() + 1) % 7  # 0 = 일요일
         self.today_in_week = self.week_start <= self.today_kst.isoformat() <= self.dates[-1]["iso"]

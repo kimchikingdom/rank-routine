@@ -41,8 +41,9 @@
 ## 저장·갱신 (응답 캐시)
 
 - `scripts/fetch_data.py` 가 위 응답을 읽어 `data/snapshot.json` 에 저장합니다. 사이트는 이 스냅샷으로 정적 HTML을 만듭니다.
-- **API 키는 저장소에 없습니다.** GitHub Actions의 저장소 비밀값 `GENRANK_API_KEY` 로만 읽으며, 화면·HTML·스냅샷 어디에도 들어가지 않습니다.
-- `.github/workflows/build.yml` 이 매주 월요일 00:20 KST(일요일 15:20 UTC)에 새 에디션을 읽어 `docs/` 와 `data/snapshot.json` 을 다시 만들고 커밋합니다. 그사이 방문자는 저장해 둔 응답으로 응답합니다.
+- **API 키는 저장소에 없습니다.** 키는 실행하는 사람(또는 에이전트)의 비밀 보관함/환경변수 `GENRANK_API_KEY` 로만 넘어가며, 화면·HTML·스냅샷 어디에도 들어가지 않습니다.
+- 매주 월요일 00:20 KST(일요일 15:20 UTC)에 새 에디션을 읽어 `docs/` 와 `data/snapshot.json` 을 다시 만들고 커밋합니다. 그사이 방문자는 저장해 둔 응답으로 응답합니다.
+- 이 저장소를 포크해 GitHub Actions로 돌리려면 `scripts/workflow/build.yml.example` 을 `.github/workflows/build.yml` 로 복사하고 저장소 비밀값에 `GENRANK_API_KEY` 를 넣으면 됩니다(이 저장소 자체의 주간 갱신은 별도 예약 작업이 같은 일을 합니다).
 - 한 주 동안 API 응답은 바뀌지 않으므로 빈도를 줄이고, 전체 지수가 아니라 이 앱이 쓰는 16개 카테고리와 상위권만 읽습니다(전체 지수 재배포 없음).
 - `data/raw/` 는 개발 중 응답 캐시이며 저장소에 커밋하지 않습니다.
 
