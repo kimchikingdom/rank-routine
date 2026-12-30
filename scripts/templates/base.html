@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }}</title>
+<meta name="description" content="{{ page_description }}">
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="랭크 루틴">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="{{ page_title }}">
+<meta property="og:description" content="{{ page_description }}">
+<meta property="og:image" content="{{ og_image }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ page_title }}">
+<meta name="twitter:description" content="{{ page_description }}">
+<meta name="twitter:image" content="{{ og_image }}">
+<link rel="icon" href="{{ root }}assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ root }}assets/style.css">
+</head>
+<body data-page="{{ page_kind }}">
+<a class="skip" href="#main">본문으로</a>
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="wordmark" href="{{ root }}" aria-label="랭크 루틴 홈">
+      <svg class="ticks" viewBox="0 0 56 28" width="42" height="21" aria-hidden="true">
+        <rect x="0" y="4" width="4" height="20" fill="currentColor"></rect>
+        <rect x="8" y="8" width="4" height="16" fill="currentColor"></rect>
+        <rect x="16" y="2" width="4" height="22" fill="currentColor"></rect>
+        <rect x="24" y="10" width="4" height="14" fill="currentColor"></rect>
+        <rect x="32" y="6" width="4" height="18" fill="currentColor"></rect>
+        <rect x="40" y="12" width="4" height="12" fill="currentColor"></rect>
+        <rect x="48" y="9" width="4" height="15" fill="currentColor"></rect>
+      </svg>
+      <span>랭크 루틴</span>
+    </a>
+    <p class="week-stamp"><span class="stamp-edition">{{ week.edition }} 주차</span><span class="stamp-dates">{{ week.md_range }}</span></p>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="{{ root }}">오늘의 루틴</a>
+      <a href="{{ root }}categories/">루틴 종류</a>
+      <a href="{{ root }}about/">소개</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-source">
+      <p class="source-line">출처: <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a></p>
+      <p class="fine">AI 6곳 측정 · {{ week.start }} 주차 · 방법론 v{{ week.methodology }} · {{ week.fetched_label }} 수집</p>
+      <p class="fine">순위와 점수는 GenRank.com API 응답 그대로이며, 같은 주·같은 카테고리 안에서만 비교합니다. 이 사이트는 GenRank.com 공모전 출품작입니다.</p>
+    </div>
+    <nav class="footer-nav" aria-label="바닥글 메뉴">
+      <a href="{{ root }}about/">소개와 API</a>
+      <a href="{{ root }}categories/">루틴 종류</a>
+      <a href="{{ repo }}" rel="noopener">GitHub</a>
+      <a href="https://www.genrank.com/ko-kr/contest" rel="noopener">GenRank 공모전</a>
+    </nav>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap">
+  <section class="page-head">
+    <p class="kicker">루틴 종류 · 16가지</p>
+    <h1 class="page-title">어떤 선택을 대신 정해 드릴까요</h1>
+    <p class="lede">슬롯마다 GenRank.com 카테고리 하나가 붙어 있습니다. 카테고리를 열면 이번 주 순위 1~10위, 요일별 배치, 최근 8주 1위, 이번 주 질문까지 한 화면에서 볼 수 있습니다.</p>
+  </section>
+
+  <section aria-labelledby="cat-list-heading">
+    <header class="sec-head">
+      <div>
+        <h2 id="cat-list-heading">이번 주 1위 미리 보기</h2>
+        <p class="sec-sub">{{ week.start }} 주차 · {{ week.md_range }}</p>
+      </div>
+    </header>
+    <ol class="cat-list">
+      {% for s in slot_cards %}
+      <li class="cat-row">
+        <p class="cat-title"><a href="{{ s.path }}">{{ s.title }}</a></p>
+        <p class="cat-top"><span class="rank-pill">1위</span> <strong>{{ s.top1 }}</strong> <span class="move move-{{ s.top1_move.kind }}">{{ s.top1_move.text }}</span></p>
+        <p class="cat-meta">{{ s.cat_name }} · 브랜드 {{ s.brands }}개 · 질문 {{ s.questions_count }}개 · {{ s.tagline }}</p>
+        <p class="cat-link"><a href="{{ s.path }}">이번 주 로테이션 보기 →</a></p>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}

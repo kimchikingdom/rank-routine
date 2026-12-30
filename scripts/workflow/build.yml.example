@@ -1,0 +1,70 @@
+name: build-and-deploy
+
+# 매주 월요일 00:20 KST (일요일 15:20 UTC): GenRank.com 새 주간 에디션을 읽어
+# data/snapshot.json 과 docs/ 를 다시 만들고 커밋한다. GitHub Pages 는 main 의 /docs 를 배포한다.
+on:
+  schedule:
+    - cron: "20 15 * * 0"
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: "GenRank API 를 새로 읽는다"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "data/snapshot.json"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --quiet requests jinja2 pillow pytest
+
+      - name: Refresh GenRank.com snapshot (weekly / manual)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.refresh }}" = "false" ]; then
+            echo "skip refresh"
+          else
+            python scripts/fetch_data.py
+          fi
+
+      - name: Build static site
+        run: python scripts/build_site.py
+
+      - name: Test
+        run: pytest scripts/tests -q
+
+      - name: Commit snapshot and docs
+        run: |
+          git config user.name "rank-routine-bot"
+          git config user.email "rank-routine-bot@users.noreply.github.com"
+          git add data/snapshot.json docs
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "build: GenRank snapshot + docs ($(date -u +%Y-%m-%d))"
+            git push
+          fi

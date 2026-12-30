@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap">
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">오늘의 루틴</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">루틴 종류</a><span aria-hidden="true"> / </span><span>{{ card.title }}</span></nav>
+
+  <section class="page-head cat-head">
+    <p class="kicker">{{ card.title }} · GenRank.com {{ card.cat_name }}</p>
+    <h1 class="page-title">{{ card.cat_name }}</h1>
+    <p class="lede">{{ card.tagline }} 이번 주 1위는 <a href="{{ card.top1_path }}">{{ card.top1 }}</a>, {{ card.top1_note }}. GenRank.com {{ card.week_start }} 주차 순위 1~10위입니다.</p>
+    <div class="cta-row">
+      <button class="btn" type="button" data-action="add-slot" data-slot="{{ card.id }}" data-root="{{ root }}">이 슬롯을 내 루틴에 넣기</button>
+      <a class="btn btn-ghost" href="{{ card.genrank_url }}" rel="noopener">GenRank.com에서 {{ card.cat_name }} 순위 보기</a>
+    </div>
+    <p class="fine" id="slot-add-status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="rot-heading">
+    <header class="sec-head">
+      <div>
+        <h2 id="rot-heading">이번 주 7일 로테이션</h2>
+        <p class="sec-sub">일요일이 1위, 월요일이 2위 … 토요일이 7위입니다. 하루에 하나씩, 순서대로.</p>
+      </div>
+    </header>
+    <ol class="rotation">
+      {% for d in card.rotation %}
+      <li class="rot-row{% if d.is_today %} is-today{% endif %}">
+        <p class="rot-day"><span class="rot-day-name">{{ d.day_label }}</span><span class="rot-day-date">{{ d.md }}</span></p>
+        <p class="rot-rank"><span class="rank-num">{{ d.rank }}</span></p>
+        <p class="rot-body">
+          <a class="rot-name" href="{{ d.path }}">{{ d.name }}</a>
+          <span class="rot-meta"><span class="move move-{{ d.move.kind }}">{{ d.move.text }}</span>{% if d.consFull %} · {{ d.consFull }}{% endif %}</span>
+        </p>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section aria-labelledby="rank-heading">
+    <header class="sec-head">
+      <div>
+        <h2 id="rank-heading">이번 주 순위 1~10</h2>
+        <p class="sec-sub">GenRank.com 점수 순위 {{ card.week_start }} 주차 · 점수는 같은 주·같은 카테고리 안에서만 비교합니다.</p>
+      </div>
+    </header>
+    <ol class="ranking">
+      {% for r in card.rankings %}
+      <li class="rank-row{% if r.rank == 1 %} is-first{% endif %}">
+        <span class="rank-pos">{{ r.rank }}</span>
+        <span class="rank-main">
+          <a class="rank-name" href="{{ r.path }}">{{ r.name }}</a>
+          {% if r.rank == 1 and r.streak %}
+          <span class="rank-streak">{{ r.streak }}주 연속 1위</span>
+          {% endif %}
+        </span>
+        <span class="rank-side">
+          <span class="move move-{{ r.move.kind }}">{{ r.move.text }}</span>
+          {% if r.consFull %}<span class="cons">{{ r.consFull }}</span>{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if card.risers %}
+    <p class="fine">이번 주 상승: {% for x in card.risers %}<a href="{{ x.path }}">{{ x.name }}</a> {{ x.move.text }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="hist-heading">
+    <header class="sec-head">
+      <div>
+        <h2 id="hist-heading">최근 {{ card.history_weeks }}주 1위</h2>
+        <p class="sec-sub">GenRank.com에 남아 있는 이 카테고리 주간 에디션의 1위입니다.{% if card.history_weeks < 4 %} 이 카테고리는 최근에 측정을 시작해 남아 있는 주가 적습니다.{% endif %}</p>
+      </div>
+    </header>
+    <ol class="history-list">
+      {% for h in card.history_top1 %}
+      <li class="hist-row{% if loop.last %} is-latest{% endif %}">
+        <span class="hist-week">{{ h.week_start }}</span>
+        <span class="hist-name">{% if h.path %}<a href="{{ h.path }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</span>
+        {% if h.is_latest %}<span class="hist-tag">이번 주</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section aria-labelledby="q-heading">
+    <header class="sec-head">
+      <div>
+        <h2 id="q-heading">이 카테고리가 AI 6곳에 묻는 질문</h2>
+        <p class="sec-sub">GenRank.com이 매주 같은 질문을 6곳에 던지고 답변에 나온 이름을 셉니다. 질문을 열면 최근 4주 답변에서 가장 많이 나온 이름을 볼 수 있습니다.</p>
+      </div>
+    </header>
+    <ul class="q-list">
+      {% for q in card.questions %}
+      <li class="q-row">
+        <p class="q-text">{% if q.path %}<a href="{{ q.path }}">“{{ q.text }}”</a>{% else %}“{{ q.text }}”{% endif %}</p>
+        <p class="q-meta">{% if q.weeks_measured %}{{ q.weeks_measured }}주 측정{% else %}측정 중{% endif %}{% if q.path %} · <a href="{{ q.path }}">AI 6곳 답변에서 많이 나온 이름 →</a>{% else %} · <a href="{{ q.genrank_url }}" rel="noopener">GenRank.com에서 보기</a>{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="data-box" aria-labelledby="data-heading">
+    <h2 id="data-heading">이 카테고리 데이터</h2>
+    <dl>
+      <div><dt>측정 주</dt><dd>{{ card.week_start }} 주차 (일~토) · 지난주 {{ card.previous_week }}</dd></div>
+      <div><dt>방법론</dt><dd>GenRank.com v{{ card.methodology }}</dd></div>
+      <div><dt>측정 대상</dt><dd>브랜드 {{ card.brands }}개 · 질문 {{ card.questions_count }}개 · AI 6곳</dd></div>
+      <div><dt>원본</dt><dd><a href="{{ card.genrank_url }}" rel="noopener">GenRank.com {{ card.cat_name }} 순위</a> · <a href="{{ card.edition_url }}" rel="noopener">{{ card.edition }} 주차 페이지</a></dd></div>
+      <div><dt>출처 표기</dt><dd>출처: GenRank.com</dd></div>
+    </dl>
+  </section>
+
+  <nav class="siblings" aria-label="다른 루틴 종류">
+    <h2>다른 루틴 종류</h2>
+    <ul>
+      {% for s in siblings %}
+      <li><a href="{{ s.path }}">{{ s.title }}</a> <span class="fine">{{ s.top1 }}</span></li>
+      {% endfor %}
+    </ul>
+  </nav>
+</div>
+<script type="application/json" id="rr-slot">{{ card.id_json|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ root }}assets/app.js" defer></script>{% endblock %}

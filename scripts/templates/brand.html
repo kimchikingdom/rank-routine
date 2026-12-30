@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap">
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">오늘의 루틴</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">루틴 종류</a><span aria-hidden="true"> / </span><span>{{ brand.name }}</span></nav>
+
+  <section class="page-head">
+    <p class="kicker">브랜드 · {% for a in brand.appearances %}{{ a.slot_title }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    <h1 class="page-title">{{ brand.name }}</h1>
+    <p class="lede">
+      GenRank.com {{ brand.week_start }} 주차에서
+      {% for a in brand.appearances %}<a href="{{ a.cat_path }}">{{ a.cat_name }}</a> {{ a.rank }}위{% if not loop.last %}, {% endif %}{% endfor %}에 올랐습니다.
+      AI 6곳의 답변에 나온 이름을 센 순위입니다.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-ghost" href="{{ brand.genrank_url }}" rel="noopener">GenRank.com에서 {{ brand.name }} 보기</a>
+    </div>
+  </section>
+
+  {% for a in brand.appearances %}
+  <section class="appearance" aria-labelledby="ap-{{ loop.index }}">
+    <header class="sec-head">
+      <div>
+        <h2 id="ap-{{ loop.index }}">{{ a.slot_title }} · <a href="{{ a.cat_path }}">{{ a.cat_name }}</a></h2>
+        <p class="sec-sub">{{ a.cat_name }} 순위 1~10 중 {{ a.rank }}위 · {{ brand.week_start }} 주차</p>
+      </div>
+      <p class="progress">{% if a.rank <= 7 %}{{ a.day_label }}요일 몫{% else %}7위 밖{% endif %}</p>
+    </header>
+    <dl class="stat-row">
+      <div><dt>이번 주</dt><dd><strong>{{ a.rank }}위</strong> <span class="move move-{{ a.move.kind }}">{{ a.move.text }}</span></dd></div>
+      <div><dt>지난주</dt><dd>{% if a.previous_rank %}{{ a.previous_rank }}위{% else %}순위권 밖{% endif %}</dd></div>
+      <div><dt>1위 연속</dt><dd>{% if a.streak %}{{ a.streak }}주 연속{% else %}–{% endif %}</dd></div>
+      <div><dt>최근 {{ a.history_weeks }}주 1위</dt><dd>{{ a.weeks_at_top }}주</dd></div>
+      <div><dt>AI 답변</dt><dd>{{ a.consFull }}</dd></div>
+    </dl>
+    <div class="hist-table-wrap">
+      <table class="hist-table">
+        <caption>최근 {{ a.history_weeks }}주 순위 ({{ a.oldest_week }} → {{ brand.week_start }})</caption>
+        <thead><tr><th scope="col">주차</th>{% for h in a.history %}<th scope="col">{{ h.short }}</th>{% endfor %}</tr></thead>
+        <tbody><tr><th scope="row">순위</th>{% for h in a.history %}<td{% if h.is_latest %} class="is-latest"{% endif %}>{% if h.rank %}{{ h.rank }}위{% else %}–{% endif %}</td>{% endfor %}</tr></tbody>
+      </table>
+    </div>
+    <p class="fine">이번 주 로테이션: 일요일 1위부터 토요일 7위 순서로 배치됩니다. {% if a.rank <= 7 %}이 브랜드는 <strong>{{ a.day_label }}요일</strong> 몫입니다.{% else %}이 브랜드는 7위 밖이라 이번 주 7일 로테이션에는 들어가지 않습니다.{% endif %} <a href="{{ a.cat_path }}">{{ a.cat_name }} 전체 순위 보기 →</a></p>
+  </section>
+  {% endfor %}
+
+  <section class="data-box" aria-labelledby="data-heading">
+    <h2 id="data-heading">출처와 원본</h2>
+    <dl>
+      <div><dt>원본</dt><dd><a href="{{ brand.genrank_url }}" rel="noopener">GenRank.com {{ brand.name }}</a></dd></div>
+      <div><dt>측정 주</dt><dd>{{ brand.week_start }} 주차 · 방법론 v{{ brand.methodology }}</dd></div>
+      <div><dt>출처 표기</dt><dd>출처: GenRank.com</dd></div>
+    </dl>
+  </section>
+
+  {% if brand.related %}
+  <nav class="siblings" aria-label="같은 슬롯의 다른 순위">
+    <h2>{{ brand.related_title }}의 다른 순위</h2>
+    <ul>
+      {% for r in brand.related %}
+      <li><a href="{{ r.path }}">{{ r.name }}</a> <span class="fine">{{ r.rank }}위 <span class="move move-{{ r.move.kind }}">{{ r.move.text }}</span></span></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}
