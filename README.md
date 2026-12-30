@@ -96,3 +96,7 @@ python -m http.server 8000 -d docs
 - 글꼴: Noto Sans KR, Noto Serif KR (Google Fonts, SIL Open Font License 1.1)
 - 코드: MIT License (`LICENSE`)
 - 이 저장소는 GenRank.com 공모전(2027) 개발 트랙 출품작입니다.
+
+## 시연 영상
+
+- 1920×1080 · 89초 · 한국어 나레이션: `downloads/랭크루틴_시연영상_1080p.mp4` (YouTube 공개 업로드)
