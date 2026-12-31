@@ -25,7 +25,7 @@
       <li class="q-top-row">
         <span class="rank-pos">{{ loop.index }}</span>
         <span class="rank-main">{% if e.path %}<a class="rank-name" href="{{ e.path }}">{{ e.name }}</a>{% else %}<span class="rank-name">{{ e.name }}</span>{% endif %}</span>
-        <span class="rank-side">답변 {{ e.mentions }}회 · AI {{ e.models }}곳</span>
+        <span class="rank-side">답변 {{ e.mentions }}회 · AI {{ e.models }}곳{% if e.genrank_url %} · <a class="src-mini" href="{{ e.genrank_url }}" rel="noopener" aria-label="{{ e.name }} GenRank.com 원문">GenRank ↗</a>{% endif %}</span>
       </li>
       {% endfor %}
     </ol>
@@ -54,7 +54,7 @@
     <h2 id="data-heading">이 질문 데이터</h2>
     <dl>
       <div><dt>측정 주</dt><dd>{{ q.week_start }} 주차 · 방법론 v{{ q.methodology }}</dd></div>
-      <div><dt>카테고리</dt><dd><a href="{{ q.cat_path }}">{{ q.cat_name }}</a></dd></div>
+      <div><dt>카테고리</dt><dd><a href="{{ q.cat_path }}">{{ q.cat_name }}</a> · <a href="{{ q.cat_genrank_url }}" rel="noopener">GenRank.com {{ q.cat_name }} 순위</a> · <a href="{{ q.cat_edition_url }}" rel="noopener">{{ q.week_start }} 에디션</a></dd></div>
       <div><dt>원본</dt><dd><a href="{{ q.genrank_url }}" rel="noopener">GenRank.com 질문 페이지</a></dd></div>
       <div><dt>출처 표기</dt><dd>출처: GenRank.com</dd></div>
     </dl>
@@ -64,7 +64,7 @@
   <nav class="siblings" aria-label="{{ q.cat_name }}의 다른 질문">
     <h2>{{ q.cat_name }}의 다른 질문</h2>
     <ul>
-      {% for o in q.other_questions %}<li><a href="{{ o.path }}">“{{ o.text }}”</a></li>{% endfor %}
+      {% for o in q.other_questions %}<li><a href="{{ o.path }}">“{{ o.text }}”</a> <a class="src-mini" href="{{ o.genrank_url }}" rel="noopener">GenRank ↗</a></li>{% endfor %}
     </ul>
   </nav>
   {% endif %}

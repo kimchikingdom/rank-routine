@@ -21,7 +21,7 @@
     <header class="sec-head">
       <div>
         <h2 id="ap-{{ loop.index }}">{{ a.slot_title }} · <a href="{{ a.cat_path }}">{{ a.cat_name }}</a></h2>
-        <p class="sec-sub">{{ a.cat_name }} 순위 1~10 중 {{ a.rank }}위 · {{ brand.week_start }} 주차</p>
+        <p class="sec-sub">{{ a.cat_name }} 순위 1~10 중 {{ a.rank }}위 · {{ brand.week_start }} 주차 · <a href="{{ a.cat_genrank_url }}" rel="noopener">GenRank.com {{ a.cat_name }} 순위</a> · <a href="{{ a.cat_edition_url }}" rel="noopener">{{ brand.week_start }} 에디션</a></p>
       </div>
       <p class="progress">{% if a.rank <= 7 %}{{ a.day_label }}요일 몫{% else %}7위 밖{% endif %}</p>
     </header>
@@ -47,6 +47,7 @@
     <h2 id="data-heading">출처와 원본</h2>
     <dl>
       <div><dt>원본</dt><dd><a href="{{ brand.genrank_url }}" rel="noopener">GenRank.com {{ brand.name }}</a></dd></div>
+      <div><dt>카테고리 원문</dt><dd>{% for a in brand.appearances %}<a href="{{ a.cat_genrank_url }}" rel="noopener">GenRank.com {{ a.cat_name }} 순위</a>{% if not loop.last %} · {% endif %}{% endfor %}</dd></div>
       <div><dt>측정 주</dt><dd>{{ brand.week_start }} 주차 · 방법론 v{{ brand.methodology }}</dd></div>
       <div><dt>출처 표기</dt><dd>출처: GenRank.com</dd></div>
     </dl>
@@ -57,7 +58,7 @@
     <h2>{{ brand.related_title }}의 다른 순위</h2>
     <ul>
       {% for r in brand.related %}
-      <li><a href="{{ r.path }}">{{ r.name }}</a> <span class="fine">{{ r.rank }}위 <span class="move move-{{ r.move.kind }}">{{ r.move.text }}</span></span></li>
+      <li><a href="{{ r.path }}">{{ r.name }}</a> <span class="fine">{{ r.rank }}위 <span class="move move-{{ r.move.kind }}">{{ r.move.text }}</span> · <a class="src-mini" href="{{ r.genrank_url }}" rel="noopener">GenRank ↗</a></span></li>
       {% endfor %}
     </ul>
   </nav>

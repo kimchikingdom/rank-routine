@@ -20,7 +20,7 @@
         <p class="cat-title"><a href="{{ s.path }}">{{ s.title }}</a></p>
         <p class="cat-top"><span class="rank-pill">1위</span> <strong>{{ s.top1 }}</strong> <span class="move move-{{ s.top1_move.kind }}">{{ s.top1_move.text }}</span></p>
         <p class="cat-meta">{{ s.cat_name }} · 브랜드 {{ s.brands }}개 · 질문 {{ s.questions_count }}개 · {{ s.tagline }}</p>
-        <p class="cat-link"><a href="{{ s.path }}">이번 주 로테이션 보기 →</a></p>
+        <p class="cat-link"><a href="{{ s.path }}">이번 주 로테이션 보기 →</a> · <a href="{{ s.genrank_url }}" rel="noopener">GenRank.com {{ s.cat_name }} 순위</a> · <a href="{{ s.edition_url }}" rel="noopener">{{ week.edition }} 에디션</a></p>
       </li>
       {% endfor %}
     </ol>

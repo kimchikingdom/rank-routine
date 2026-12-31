@@ -130,6 +130,14 @@ class Site:
         mv = derive.move(row["rank"], row["previous_rank"])
         if derive.is_first_edition(cat):
             mv = {"kind": "none", "delta": 0, "text": "첫 측정"}
+        surfaces = cons.get("surfaces") or 0
+        total_surfaces = cons.get("total_surfaces") or 0
+        if total_surfaces and surfaces == total_surfaces:
+            cons_tag = "만장일치"
+        elif total_surfaces and surfaces <= total_surfaces / 2:
+            cons_tag = "의견 갈림"
+        else:
+            cons_tag = ""
         return {
             "rank": row["rank"],
             "id": row["id"],
@@ -140,7 +148,13 @@ class Site:
             "move": mv,
             "consFull": cons.get("text", ""),
             "consShort": cons.get("short", ""),
+            "consSurfaces": surfaces,
+            "consTotal": total_surfaces,
+            "consTag": cons_tag,
+            "consPct": round(100 * surfaces / total_surfaces) if total_surfaces else None,
             "path": f"{root}b/{qslug(row['slug'])}/",
+            "genrank_url": derive.genrank_entity_url(row["slug"]),
+            "category_url": derive.genrank_category_url(cat["key"]),
         }
 
     def slot_card(self, slot: dict[str, Any], root: str = "") -> dict[str, Any]:
@@ -193,6 +207,75 @@ class Site:
     def render(self, template: str, rel: str, ctx: dict[str, Any]) -> None:
         self.write(rel, self.env.get_template(template).render(**ctx))
 
+    # ── 데이터 발견 (인사이트) ─────────────────────────────────────────
+    def insight_context(self, root: str = "") -> dict[str, Any]:
+        """스냅샷에서만 계산한 사실 + 각 사실이 나온 GenRank.com 원문 링크."""
+        cats = self.categories
+        cons = derive.consensus_overview(cats)
+        for c in cons["by_category"]:
+            c["path"] = f"{root}c/{c['key']}/"
+            c["genrank_url"] = derive.genrank_category_url(c["key"])
+            c["edition_url"] = derive.genrank_category_url(c["key"], self.edition)
+            c["top1_genrank_url"] = derive.genrank_entity_url(c["top1_slug"]) if c["top1_slug"] else None
+        for e in cons["divided_entries"]:
+            e["path"] = f"{root}b/{qslug(e['slug'])}/"
+            e["genrank_url"] = derive.genrank_entity_url(e["slug"])
+            e["category_path"] = f"{root}c/{e['category']}/"
+        mdt = cons.get("most_divided_top1")
+        if mdt:
+            mdt["path"] = f"{root}c/{mdt['key']}/"
+        mu = cons.get("most_unanimous")
+        if mu:
+            mu["path"] = f"{root}c/{mu['key']}/"
+
+        streaks = derive.streak_board(cats)
+        for r in streaks["rows"]:
+            r["path"] = f"{root}c/{r['key']}/"
+            r["genrank_url"] = derive.genrank_category_url(r["key"])
+            r["entity_genrank_url"] = derive.genrank_entity_url(r["slug"]) if r.get("slug") else None
+
+        gaps = derive.top2_gaps(cats)
+        for r in gaps["rows"]:
+            r["path"] = f"{root}c/{r['key']}/"
+            r["genrank_url"] = derive.genrank_category_url(r["key"])
+            r["edition_url"] = derive.genrank_category_url(r["key"], self.edition)
+            r["first"]["genrank_url"] = derive.genrank_entity_url(r["first"]["slug"])
+            r["second"]["genrank_url"] = derive.genrank_entity_url(r["second"]["slug"])
+
+        qa = derive.question_agreement(cats)
+        for r in qa["unanimous"] + qa["all_different"]:
+            r["path"] = f"{root}q/{qslug(r['slug'])}/"
+            r["genrank_url"] = derive.genrank_question_url(r["slug"])
+            r["category_path"] = f"{root}c/{r['key']}/"
+            r["category_genrank_url"] = derive.genrank_category_url(r["key"])
+
+        climbs = derive.all_climbs(cats, 8)
+        for x in climbs:
+            row = x["entity"]
+            x["path"] = f"{root}b/{qslug(row['slug'])}/"
+            x["genrank_url"] = derive.genrank_entity_url(row["slug"])
+            x["category_path"] = f"{root}c/{x['category']}/"
+            x["category_genrank_url"] = derive.genrank_category_url(x["category"])
+            x["category_url"] = derive.genrank_category_url(x["category"], self.edition)
+
+        highlights = derive.week_highlights(cats)
+        for group in ("new_leaders", "top_climbs"):
+            for x in highlights[group]:
+                row = x["entity"]
+                x["path"] = f"{root}b/{qslug(row['slug'])}/"
+                x["genrank_url"] = derive.genrank_entity_url(row["slug"])
+                x["category_path"] = f"{root}c/{x['category']}/"
+                x["category_genrank_url"] = derive.genrank_category_url(x["category"])
+
+        return {
+            "consensus": cons,
+            "streak": streaks,
+            "gaps": gaps,
+            "questions": qa,
+            "climbs": climbs,
+            "highlights": highlights,
+        }
+
     # ── 페이지 ─────────────────────────────────────────────────────────
     def build_home(self) -> None:
         root = ""
@@ -205,13 +288,10 @@ class Site:
             it = c["rotation"][today_index]
             default_slot_cards.append({**c, "today": it})
 
-        highlights = derive.week_highlights(self.categories)
-        for group in ("new_leaders", "top_climbs"):
-            for x in highlights[group]:
-                row = x["entity"]
-                x["path"] = f"b/{qslug(row['slug'])}/"
+        insights = self.insight_context(root)
+        highlights = insights["highlights"]
 
-        # 브라우저에서 다시 그릴 데이터 (16개 슬롯 × 10위)
+        # 브라우저에서 다시 그릴 데이터 (16개 슬롯 × 10위) — 각 항목에 GenRank.com 원문 링크 포함
         embed_slots = {}
         for c in cards:
             embed_slots[c["id"]] = {
@@ -220,6 +300,8 @@ class Site:
                 "category": c["category"],
                 "catName": c["cat_name"],
                 "catPath": f"c/{c['category']}/",
+                "categoryUrl": c["genrank_url"],
+                "editionUrl": c["edition_url"],
                 "items": [
                     {
                         "rank": r["rank"],
@@ -231,16 +313,31 @@ class Site:
                         "consShort": r["consShort"],
                         "consFull": r["consFull"],
                         "path": r["path"],
+                        "genrankUrl": r["genrank_url"],
+                        "categoryUrl": r["category_url"],
                     }
                     for r in c["rankings"]
                 ],
             }
         rr_data = {
-            "week": {"start": self.week_start, "end": self.dates[-1]["iso"], "dates": [d["iso"] for d in self.dates]},
+            "week": {
+                "start": self.week_start,
+                "end": self.dates[-1]["iso"],
+                "dates": [d["iso"] for d in self.dates],
+            },
+            "todayIso": self.today_kst.isoformat(),
+            "edition": self.edition,
             "defaultSlots": [c["id"] for c in default_cards],
             "slotOrder": [s["id"] for s in self.slots],
             "slots": embed_slots,
             "labels": derive.WEEKDAY_KO,
+            "siteUrl": config.SITE_BASE + "/",
+        }
+        stats = {
+            "categories": len(cards),
+            "entries": insights["consensus"]["entries"],
+            "questions": insights["questions"]["total"],
+            "unanimous": insights["consensus"]["unanimous"],
         }
         ctx = self.base_ctx(
             "",
@@ -255,6 +352,9 @@ class Site:
             default_slots=[c["id"] for c in default_cards],
             default_slot_cards=default_slot_cards,
             highlights=highlights,
+            insights=insights,
+            stats=stats,
+            today_iso=self.today_kst.isoformat(),
             rr_data=json.dumps(rr_data, ensure_ascii=False, separators=(",", ":")),
             today_long=f"{self.today_kst.month}월 {self.today_kst.day}일 {derive.WEEKDAY_KO[self.today_index]}요일"
             if self.today_in_week
@@ -263,6 +363,60 @@ class Site:
         self.render("index.html", "index.html", ctx)
         # OG
         self.og_home()
+
+    def build_insights_page(self) -> str:
+        """이번 주 데이터 발견 페이지 (/insights/)."""
+        root = "../"
+        insights = self.insight_context(root)
+        ctx = self.base_ctx(
+            "insights/",
+            title="이번 주 데이터 발견 — AI 6곳 만장일치·급상승·장기 집권 | 랭크 루틴",
+            description="GenRank.com API v2 응답에서만 계산한 이번 주 발견. AI 6곳 만장일치 vs 의견 갈림, 이번 주 급상승, 연속 1위 장기 집권, 1·2위 초박빙과 독주, 질문별 AI 첫 추천 일치. 모든 수치에 원문 링크.",
+            og="og/insights.png",
+            page_kind="insights",
+        )
+        ctx.update(insights=insights)
+        self.render("insights.html", "insights/index.html", ctx)
+        self.og_simple(
+            "og/insights.png",
+            "순위표 뒤에 숨은 다섯 가지 발견",
+            "만장일치 vs 의견 갈림 · 급상승 · 장기 집권 · 초박빙 · 질문 일치",
+            "데이터 발견",
+        )
+        return "insights/"
+
+    def build_routine_ics(self) -> str:
+        """기본 루틴(커피·점심·K-드라마)의 이번 주 7일 종일 일정을 docs/routine.ics 로 저장."""
+        events = []
+        for d in self.dates:
+            for slot in self.slots:
+                if not slot.get("default"):
+                    continue
+                cat = self.cat_by_slot[slot["id"]]
+                rot = derive.rotation(cat)
+                row = rot[d["index"]] if d["index"] < len(rot) else None
+                if not row:
+                    continue
+                cons = derive.consensus_for(cat, row["id"]) or {}
+                mv = derive.move(row["rank"], row["previous_rank"])
+                desc = (
+                    f"{slot['title']} {row['rank']}위 · {mv['text']}"
+                    + (f" · {cons['text']}" if cons.get("text") else "")
+                    + f" · GenRank.com {self.week_start} 주차 · 출처: GenRank.com"
+                )
+                events.append(
+                    {
+                        "date": d["iso"],
+                        "summary": f"{slot['short']}: {row['name']} ({row['rank']}위)",
+                        "description": desc,
+                        "url": derive.genrank_entity_url(row["slug"]),
+                        "category": slot["title"],
+                        "uid": f"{d['iso']}-{slot['id']}@rank-routine",
+                    }
+                )
+        ics = derive.build_ics(events, f"랭크 루틴 {self.edition} 주차 (기본 루틴)")
+        self.write("routine.ics", ics)
+        return "routine.ics"
 
     def build_categories(self) -> None:
         cards = [self.slot_card(s, "../") for s in self.slots]
@@ -294,10 +448,20 @@ class Site:
                 rankings.append({**r, "streak": streak if streak > 1 else 0})
             card = {**card, "rankings": rankings}
             card["risers"] = derive.risers(cat, 3)
+            riser_items = [self.item(cat, x, "../../") for x in card["risers"]]
             card["risers"] = [
-                {"name": self.item(cat, x, "../../")["name"], "path": self.item(cat, x, "../../")["path"], "move": x["move"]}
-                for x in card["risers"]
+                {"name": i["name"], "path": i["path"], "move": i["move"], "genrank_url": i["genrank_url"]}
+                for i in riser_items
             ]
+            # 이 카테고리만의 데이터 발견 (합의도·초박빙/독주)
+            cat_overview = derive.consensus_overview({key: cat})
+            cat_cons = cat_overview["by_category"][0] if cat_overview["by_category"] else None
+            cat_gap_info = derive.top2_gaps({key: cat})
+            cat_insight = {
+                "consensus": cat_cons,
+                "divided_entries": cat_overview["divided_entries"],
+                "gap": cat_gap_info["tightest_one"],
+            }
 
             # 최근 N주 1위
             hist = cat["history"]
@@ -318,6 +482,7 @@ class Site:
                         "week_start": w,
                         "name": e["name"] if e else "–",
                         "path": f"../../b/{qslug(e['slug'])}/" if in_pages else None,
+                        "genrank_url": derive.genrank_entity_url(e["slug"]) if e and e.get("slug") else None,
                         "is_latest": w == weeks[-1] if weeks else False,
                     }
                 )
@@ -351,7 +516,7 @@ class Site:
                              "methodology": self.methodology, "history_weeks": len(weeks),
                              "history_top1": history_top1, "questions": questions,
                              "id_json": json.dumps(card["id"])},
-                       siblings=siblings)
+                       siblings=siblings, cat_insight=cat_insight)
             self.render("category.html", f"c/{key}/index.html", ctx)
             self.og_category(key, card["title"], cat["name_ko"], card["top1"], card["top1_move"], card["top1_note"])
             paths.append(f"c/{key}/")
@@ -367,18 +532,30 @@ class Site:
         top_entities = []
         for e in qres["top_entities"]:
             has_page = e.get("slug") in self.entities
-            top_entities.append({**e, "path": f"{root}b/{qslug(e['slug'])}/" if has_page else None})
+            top_entities.append(
+                {
+                    **e,
+                    "path": f"{root}b/{qslug(e['slug'])}/" if has_page else None,
+                    "genrank_url": derive.genrank_entity_url(e["slug"]) if e.get("slug") else None,
+                }
+            )
         model_picks = []
         for m in qres.get("model_picks", []):
             picks = []
             for p in m.get("picks", []):
                 has = p.get("slug") in self.entities
-                picks.append({**p, "path": f"{root}b/{qslug(p['slug'])}/" if has else None})
+                picks.append(
+                    {
+                        **p,
+                        "path": f"{root}b/{qslug(p['slug'])}/" if has else None,
+                        "genrank_url": derive.genrank_entity_url(p["slug"]) if p.get("slug") else None,
+                    }
+                )
             model_picks.append({**m, "picks": picks})
         week_start = qres.get("week_start") or self.week_start
         from_week = (date.fromisoformat(week_start) - timedelta(days=21)).isoformat()
         other = [
-            {"path": f"{root}q/{qslug(s)}/", "text": r["text"]}
+            {"path": f"{root}q/{qslug(s)}/", "text": r["text"], "genrank_url": derive.genrank_question_url(s)}
             for s, r in cat.get("question_results", {}).items()
             if s != slug
         ]
@@ -404,6 +581,8 @@ class Site:
                 "top_entities": top_entities,
                 "model_picks": model_picks,
                 "genrank_url": derive.genrank_question_url(slug),
+                "cat_genrank_url": derive.genrank_category_url(cat["key"]),
+                "cat_edition_url": derive.genrank_category_url(cat["key"], self.edition),
                 "other_questions": other,
             }
         )
@@ -431,6 +610,8 @@ class Site:
                         "slot_title": slot["title"],
                         "cat_name": cat["name_ko"],
                         "cat_path": f"{root}c/{cat['key']}/",
+                        "cat_genrank_url": derive.genrank_category_url(cat["key"]),
+                        "cat_edition_url": derive.genrank_category_url(cat["key"], self.edition),
                         "rank": row["rank"],
                         "previous_rank": row["previous_rank"],
                         "move": it["move"],
@@ -474,12 +655,17 @@ class Site:
         return paths
 
     def build_static_pages(self) -> None:
+        insights = self.insight_context("../")
         ctx = self.base_ctx(
             "about/",
             title="소개와 API — 랭크 루틴",
             description="랭크 루틴이 무엇을, 언제, 왜 하는지. GenRank.com API v2 경로, 주간 갱신 방식, 사실 계산 방법, 출처와 라이선스.",
             og="og/about.png",
             page_kind="about",
+        )
+        ctx.update(
+            insights_note_entries=insights["consensus"]["entries"],
+            insights_note_questions=insights["questions"]["total"],
         )
         self.render("about.html", "about/index.html", ctx)
         self.og_simple("og/about.png", "랭크 루틴", "GenRank.com API v2로 만드는 주간 루틴", "소개")
@@ -661,8 +847,10 @@ class Site:
         paths = ["categories/"]
         paths += self.build_category_pages()
         paths += self.build_brand_pages()
+        paths.append(self.build_insights_page())
         self.build_static_pages()
         paths.append("about/")
+        self.build_routine_ics()
         self.build_sitemap(paths)
 
         html_count = sum(1 for _ in self.docs.rglob("*.html"))

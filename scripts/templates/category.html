@@ -28,7 +28,7 @@
         <p class="rot-rank"><span class="rank-num">{{ d.rank }}</span></p>
         <p class="rot-body">
           <a class="rot-name" href="{{ d.path }}">{{ d.name }}</a>
-          <span class="rot-meta"><span class="move move-{{ d.move.kind }}">{{ d.move.text }}</span>{% if d.consFull %} · {{ d.consFull }}{% endif %}</span>
+          <span class="rot-meta"><span class="move move-{{ d.move.kind }}">{{ d.move.text }}</span>{% if d.consFull %} · {{ d.consFull }}{% endif %} · <a class="src-mini" href="{{ d.genrank_url }}" rel="noopener" aria-label="{{ d.name }} GenRank.com 원문">GenRank ↗</a></span>
         </p>
       </li>
       {% endfor %}
@@ -51,16 +51,34 @@
           {% if r.rank == 1 and r.streak %}
           <span class="rank-streak">{{ r.streak }}주 연속 1위</span>
           {% endif %}
+          {% if r.consTag %}
+          <span class="cons-tag{% if r.consTag == '의견 갈림' %} cons-tag-low{% endif %}">{{ r.consTag }}</span>
+          {% endif %}
         </span>
         <span class="rank-side">
           <span class="move move-{{ r.move.kind }}">{{ r.move.text }}</span>
           {% if r.consFull %}<span class="cons">{{ r.consFull }}</span>{% endif %}
+          <a class="src-mini" href="{{ r.genrank_url }}" rel="noopener" aria-label="{{ r.name }} GenRank.com 원문">GenRank ↗</a>
         </span>
       </li>
       {% endfor %}
     </ol>
     {% if card.risers %}
-    <p class="fine">이번 주 상승: {% for x in card.risers %}<a href="{{ x.path }}">{{ x.name }}</a> {{ x.move.text }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    <p class="fine">이번 주 상승: {% for x in card.risers %}<a href="{{ x.path }}">{{ x.name }}</a> {{ x.move.text }} <a class="src-mini" href="{{ x.genrank_url }}" rel="noopener">GenRank ↗</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% if cat_insight and cat_insight.consensus %}
+    {% set ci = cat_insight.consensus %}
+    <div class="cat-insight">
+      <h3>이 카테고리의 데이터 발견</h3>
+      <ul class="cat-insight-list">
+        <li><strong>AI 6곳 만장일치 {{ ci.unanimous }} / {{ ci.entries }}곳</strong>{% if ci.divided %} · 의견 갈림(3곳 이하 언급) {{ ci.divided }}곳{% else %} · 의견 갈림 0곳{% endif %} · 평균 합의도 {{ ci.avg_pct }}% (6곳 중 {{ ci.avg_surfaces }}곳)</li>
+        {% if ci.top1_total %}<li>이번 주 1위 {{ ci.top1_name }}: AI 6곳 중 <strong>{{ ci.top1_surfaces }}곳</strong>이 답변에 언급</li>{% endif %}
+        {% if cat_insight.gap %}{% set g = cat_insight.gap %}
+        <li>1·2위 점수 차 <strong>{{ g.gap_text }}</strong> — {{ g.first.name }} {{ '%.1f'|format(g.first.score) }}점 vs {{ g.second.name }} {{ '%.1f'|format(g.second.score) }}점{% if g.gap < 2 %} (초박빙){% elif g.ratio and g.ratio >= 1.5 %} (독주, 1위 점수가 2위의 {{ g.ratio }}배){% endif %}</li>
+        {% endif %}
+        <li>근거: <a href="{{ card.edition_url }}" rel="noopener">GenRank.com {{ week.edition }} {{ card.cat_name }} 에디션</a> · <a href="{{ root }}insights/">전체 데이터 발견</a></li>
+      </ul>
+    </div>
     {% endif %}
   </section>
 
@@ -75,7 +93,7 @@
       {% for h in card.history_top1 %}
       <li class="hist-row{% if loop.last %} is-latest{% endif %}">
         <span class="hist-week">{{ h.week_start }}</span>
-        <span class="hist-name">{% if h.path %}<a href="{{ h.path }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}</span>
+        <span class="hist-name">{% if h.path %}<a href="{{ h.path }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %}{% if h.genrank_url %} <a class="src-mini" href="{{ h.genrank_url }}" rel="noopener" aria-label="{{ h.name }} GenRank.com 원문">GenRank ↗</a>{% endif %}</span>
         {% if h.is_latest %}<span class="hist-tag">이번 주</span>{% endif %}
       </li>
       {% endfor %}
@@ -93,7 +111,7 @@
       {% for q in card.questions %}
       <li class="q-row">
         <p class="q-text">{% if q.path %}<a href="{{ q.path }}">“{{ q.text }}”</a>{% else %}“{{ q.text }}”{% endif %}</p>
-        <p class="q-meta">{% if q.weeks_measured %}{{ q.weeks_measured }}주 측정{% else %}측정 중{% endif %}{% if q.path %} · <a href="{{ q.path }}">AI 6곳 답변에서 많이 나온 이름 →</a>{% else %} · <a href="{{ q.genrank_url }}" rel="noopener">GenRank.com에서 보기</a>{% endif %}</p>
+        <p class="q-meta">{% if q.weeks_measured %}{{ q.weeks_measured }}주 측정{% else %}측정 중{% endif %}{% if q.path %} · <a href="{{ q.path }}">AI 6곳 답변에서 많이 나온 이름 →</a>{% endif %} · <a href="{{ q.genrank_url }}" rel="noopener">GenRank.com에서 보기</a></p>
       </li>
       {% endfor %}
     </ul>
