@@ -615,6 +615,22 @@ a.rank-name:hover { text-decoration: underline; }
   .my-ticket { padding: 18px 20px; }
 }
 
+/* ── 넓은 화면(900px 이상): 왼쪽에 한 줄 소개·오른쪽에 질문 카드 (첫 화면 안에 카드 전체) ── */
+@media (min-width: 900px) {
+  .top-grid {
+    display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    column-gap: 44px; align-items: start;
+  }
+  .top-grid .hero { padding: 38px 0 14px; }
+  .top-grid .hero-title { font-size: clamp(2.1rem, 3.3vw, 2.9rem); }
+  .top-grid .flip-stage { padding-top: 38px; }
+  .top-grid .flip-card { max-width: none; margin-bottom: 16px; }
+  .top-grid .card-question { font-size: 1.72rem; }
+  .top-grid .card-winner { font-size: 1.9rem; }
+  .top-grid .tally-row { grid-template-columns: minmax(0, 1fr) 130px 36px; }
+  .top-grid .topic-chips { flex-wrap: wrap; overflow: visible; }
+}
+
 @media (max-width: 380px) {
   .hero-title { font-size: 1.56rem; }
   .card-question { font-size: 1.24rem; }
