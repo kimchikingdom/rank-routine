@@ -1,155 +1,166 @@
-# 랭크 루틴 (Rank Routine)
+# 랭크 루틴 (Rank Flip) — 질문 한 줄 바꾸면, AI 6곳의 1위가 뒤집힙니다
 
-**AI 6곳이 매주 뽑은 GenRank.com 순위 1~7위를 일요일부터 토요일까지 하나씩 배치해, 이번 주의 작은 선택을 미리 정해 두는 주간 루틴 플래너.**
+GenRank.com이 AI 6곳에 실제로 묻는 질문 48개(16개 주제 × 3개)를 카드 한 장씩 뒤집어, 그 주제의 **공식 1위**와 **AI 6곳의 1순위 추천**이 얼마나 다른지 보여 주고 **이번 주 내 1위**를 정하는 1분 카드입니다. 질문 48개 중 **32개(66.7%)에서 공식 1위는 AI 6곳 어느 곳의 1순위도 아니었습니다.**
 
-> **GenRank.com API v2 호출 코드: [`genrank_api.py`](https://github.com/kimchikingdom/rank-routine/blob/main/genrank_api.py) (저장소 최상위)** — `requests` 로 `https://www.genrank.com/api/v2` 를 부르고 `Authorization: Bearer $GENRANK_API_KEY` 로 인증합니다. 쓰는 엔드포인트: `GET /models` · `GET /runs` · `GET /categories/{key}/rankings` · `GET /categories/{key}/history` · `GET /categories/{key}/matrix` · `GET /categories/{key}/questions` · `GET /questions/{slug}/results`.
+> **GenRank.com API v2 호출 코드: [`genrank_api.py`](https://github.com/kimchikingdom/rank-routine/blob/main/genrank_api.py) (저장소 최상위)** — `requests`로 `https://www.genrank.com/api/v2`를 부르고 `Authorization: Bearer $GENRANK_API_KEY`로 인증합니다. 쓰는 경로: `GET /categories/{key}/rankings` · `GET /categories/{key}/history` · `GET /categories/{key}/matrix` · `GET /categories/{key}/questions` · `GET /questions/{slug}/results` · `GET /models` · `GET /runs`.
 >
-> - 배포 주소: <https://kimchikingdom.github.io/rank-routine/> · 데이터 발견: <https://kimchikingdom.github.io/rank-routine/insights/>
-> - 출처: **출처: GenRank.com** (화면 곳곳과 바닥글에 표기)
+> **실행 방법(요약)** — `pip install requests jinja2 pillow pytest` → `python scripts/build_site.py` → `python -m http.server 8000 -d docs` → <http://localhost:8000/>. 새 데이터를 읽을 때만 `GENRANK_API_KEY=... python scripts/fetch_data.py` (키는 환경변수로만). 자세한 절차는 아래 **실행 방법** 절.
+>
+> 배포 주소: <https://kimchikingdom.github.io/rank-routine/> · 데이터 발견: <https://kimchikingdom.github.io/rank-routine/insights/> · **출처: GenRank.com**
 
-| 모바일 390×844 | 데스크톱 1280×720 |
+| 휴대폰 390×844 — 홈 첫 화면 | 데스크톱 1280×720 — 홈 |
 | --- | --- |
-| ![모바일 홈](screenshots/home-mobile-390x844.png) | ![데스크톱 홈](screenshots/home-desktop-1280x720.png) |
-| ![모바일 카테고리](screenshots/category-mobile-390x844.png) | ![데스크톱 데이터 발견](screenshots/insights-desktop-1280x720.png) |
+| ![휴대폰 홈 첫 화면](screenshots/home-mobile-390x844.png) | ![데스크톱 홈](screenshots/home-desktop-1280x720.png) |
+| ![휴대폰 질문 카드(뒤집은 질문)](screenshots/flip-mobile-390x844.png) | ![데스크톱 데이터 발견](screenshots/insights-desktop-1280x720.png) |
+| ![휴대폰 카테고리](screenshots/category-mobile-390x844.png) | ![데스크톱 카테고리](screenshots/category-desktop-1280x720.png) |
+
+---
 
 ## 무엇을 하나요
 
-1. **슬롯 고르기** — 16가지 루틴 칸(커피, 점심, 빵, 간식, 한 잔, 간편식, 아이스크림, 차, K-드라마, 애니, 웹툰, 한국영화, 클래식, 팝, 공부 앱, 식물) 중 원하는 칸만 켭니다. 칸마다 GenRank.com 카테고리 하나가 붙습니다.
-2. **7일 로테이션** — GenRank.com 주간 에디션은 일요일 00:00(KST)에 시작합니다. 그래서 일요일이 그 카테고리의 1위, 월요일이 2위, … 토요일이 7위입니다.
-3. **오늘의 루틴** — 오늘 날짜의 몫만 크게 보여 주고, 카드마다 바로 이어지는 네 가지 액션을 둡니다: **해냈어요 도장** · **다른 순위로 바꾸기** · **캘린더(.ics) 추가** · **GenRank.com 원문 보기**.
-4. **바꾸기** — 그날 몫이 마음에 안 들면 10위 안의 다른 순위로 바꿉니다. 이번 주 다른 요일에 이미 배정된 순위는 건너뜁니다.
-5. **캘린더(.ics)로 내보내기** — 오늘 카드의 `.ics`, 7일 칸의 `.ics`, “이번 주 7일 캘린더(.ics)로 저장” 버튼이 RFC 5545 종일 일정 파일을 만들어 외부 캘린더 앱에 넣을 수 있습니다. 기본 루틴은 정적 파일 [`docs/routine.ics`](docs/routine.ics) 로도 받습니다.
-6. **도장 기록** — 해낸 날에 도장을 찍으면 브라우저 `localStorage` 에만 기록되어 **연속 달성일 · 최장 기록 · 최근 5주 히트맵**으로 보입니다.
-7. **데이터 발견** — 이 서비스에서만 계산하는 다섯 가지 발견을 홈과 [`/insights/`](https://kimchikingdom.github.io/rank-routine/insights/) 에 정리합니다 (아래 참고).
-8. **근거와 원본** — 홈 카드·7일 표·카테고리·브랜드·질문 화면의 모든 데이터 옆에 그 값이 나온 **GenRank.com 원문 페이지** 링크를 답니다.
+1. **첫 화면에서 바로 — 오늘의 질문 카드**  
+   “주말에 뭘 먹거나 볼지 AI에게 묻기 직전”에 여는 1분 카드입니다. 첫 화면 카드에는 한 주제의 **GenRank.com 이번 주 1위**와, 그 주제로 AI 6곳이 실제로 받은 **질문**·**1순위 추천**이 나란히 있습니다. 예: 클래식 1위 **볼프강 아마데우스 모차르트**인데, “역대 최고의 클래식 작곡가는 누구인가?”에는 AI 6곳 중 **5곳이 요한 제바스티안 바흐**를 1순위로 꼽았고 모차르트는 1곳뿐입니다.
+2. **질문 바꿔 뒤집기** — 버튼을 누르면 같은 주제의 다음 질문으로 카드가 회전하며 뒤집힙니다. 질문 한 줄이 바뀌면 AI 6곳의 1순위와 공식 1위의 득표가 달라집니다. 16개 주제 칩으로 주제를 바꿉니다.
+3. **이번 주 내 1위 정하기** — 카드에서 이름(1순위 상위 3곳 또는 공식 1위)을 누르면 내 카드가 만들어집니다. “AI 6곳 중 N곳이 같은 선택 · 공식 1위 유지/뒤집기”가 적히고, 브라우저 `localStorage`에만 저장됩니다.
+4. **토요일 알림(.ics) · 질문 링크** — 내 선택을 RFC 5545 종일 일정 파일로 내려받아 폰 캘린더의 토요일에 넣거나, `?q=질문-slug` 링크를 복사해 친구에게 같은 질문 카드를 보냅니다. 이번 주 7일 질문을 한꺼번에 넣는 정적 파일 [`docs/flip-week.ics`](https://kimchikingdom.github.io/rank-routine/flip-week.ics)도 있습니다.
+5. **질문 48장 전체와 16개 주제 1위** — 첫 HTML에 질문 48개(각각 AI 1순위 · 공식 1위 · 득표 · 원문 링크)와 16개 주제의 이번 주 1위·점수·이동이 모두 들어 있어, JavaScript 없이도 읽고 검색엔진이 색인할 수 있습니다.
+6. **주제별 페이지** — `/c/{key}/`에서 순위 1~10위, 최근 8주 1위, 그 주제의 질문 3개를 뒤집은 결과를 봅니다. 브랜드 `/b/{slug}/`, 질문 `/q/{slug}/` 페이지마다 따로 열리는 주소와 제목·설명·공유 그림이 있습니다.
 
-개인 기록(슬롯·바꾸기·도장)은 서버가 아니라 브라우저의 `localStorage`에만 남습니다. 내 루틴 링크(`/?slots=coffee,lunch,kdrama`)를 복사해 친구에게 보낼 수 있고, 잘못된 `?slots=` 값·빈 데이터·오프라인 상태는 안내 배너로 알려 줍니다.
+개인 기록(내 선택·뒤집은 카드)은 서버로 보내지 않고 브라우저의 `localStorage`(`rank-routine:v2`)에만 남습니다. 잘못된 `?q=`·`?c=` 값, 오프라인, 빈 결과, 느린 응답, 오류는 모두 화면 안내로 알립니다.
 
-## 데이터 발견 (이 서비스에서만 보이는 사실)
+## 데이터에서 찾은 의외의 사실 (근거·링크 포함)
 
-모두 `data/snapshot.json` 의 GenRank.com API v2 응답(`rankings`, `history`, `matrix`, `questions`, `question_results`)만 계산한 값이며, 각 숫자 옆에 원문 링크가 있습니다.
+모든 숫자는 `data/snapshot.json`의 GenRank.com API v2 응답(`rankings`, `history`, `matrix`, `questions`, `question_results`)만으로 계산했습니다. 지어낸 값은 없고, 각 숫자 옆에 GenRank.com 원문 링크가 있습니다.
 
-- **AI 6곳 만장일치 vs 의견 갈림** — 상위 10위 160곳의 `surfaces / total_surfaces` 로 계산. 이번 주 95곳(59.4%)은 6곳 모두 언급(만장일치), 7곳(4.4%)은 3곳 이하만 언급(의견 갈림), 평균 합의도 90.4%. 가장 갈린 1위는 빵·성심당(6곳 중 4곳), 가장 단단한 합의는 한국 영화(상위 10곳 모두 만장일치).
-- **이번 주 급상승** — `previous_rank − rank` 가 양수인 이름(예: 아이스크림 CU 23위→8위 ▲15).
-- **장기 집권(연속 1위)** — `history` 최신 주부터 이어지는 1위 주 수. 8주 연속 1위 카테고리 5곳.
-- **1·2위 초박빙 vs 독주** — 1위 점수 − 2위 점수. 커피는 스타벅스 79.18 vs 모모스커피 79.14로 **0.04점 차**, 언어 학습 앱은 듀오링고가 2위와 157.1점 차(1.96배).
-- **질문 하나를 AI 6곳에 물으면** — 질문 결과의 `model_picks` 에서 6곳 모두 첫 추천을 꼽은 38개 질문 중 3개는 6곳이 같은 이름, 6개는 6곳이 모두 다른 이름을 1순위로 꼽았습니다.
+1. **질문 48개 중 32개(66.7%)에서, 이번 주 공식 1위는 AI 6곳 어느 곳의 1순위도 아니었다.**  
+   질문 결과 `model_picks[].picks[0]`(모델별 1순위)을 세어 같은 주제 `rankings[0]`과 비교했습니다. 공식 1위가 1순위 표를 하나라도 받은 질문은 16개뿐입니다. 다른 이름이 과반 이상 1순위를 가져간 “뒤집힘” 질문은 **19개**, AI 5곳 이상이 서로 다른 이름을 1순위로 꼽은 질문은 **8개**입니다.  
+   근거: [데이터 발견 페이지](https://kimchikingdom.github.io/rank-routine/insights/)의 “질문이 1위를 뒤집는다” 표 48행 · 예: [GenRank.com 한국 영화 순위](https://www.genrank.com/ko-kr/w/2026-53/c/content-film-korean) · [질문 “천만 관객 넘은 한국 영화 뭐 있어?”](https://www.genrank.com/ko-kr/q/film-korean-best-general)
+2. **같은 카테고리, 질문만 바꿨더니 AI 6곳이 만장일치로 다른 이름을 꼽았다 — 한국 영화.**  
+   “국제적으로 인정받은 한국 영화는?” → **6곳 모두 기생충**. “천만 관객 넘은 한국 영화 뭐 있어?” → **6곳 모두 명량**(공식 1위 기생충은 0곳). “역대 최고의 한국 영화는?” → 하녀 2 · 명량 2 · 버닝 1 · 기생충 1로 갈렸습니다.  
+   근거: [질문 “천만 관객 넘은 한국 영화 뭐 있어?”](https://www.genrank.com/ko-kr/q/film-korean-best-general) · [질문 “국제적으로 인정받은 한국 영화는?”](https://www.genrank.com/ko-kr/q/korean-movies-internationally-acclaimed-ko) · [질문 “역대 최고의 한국 영화는?”](https://www.genrank.com/ko-kr/q/korean-films-all-time-ko) · [한국 영화 순위](https://www.genrank.com/ko-kr/c/content-film-korean)
+3. **클래식 1위 모차르트는 “입문자에게” 질문엔 6곳 중 4곳, “역대 최고” 질문엔 1곳.**  
+   “역대 최고의 클래식 작곡가는 누구인가?” → **5곳이 바흐**, 모차르트는 1곳. “입문자에게 추천할 클래식 작곡가는?” → **4곳이 모차르트**, 비발디 2곳. 같은 주제 1위가 질문에 따라 4표와 1표를 오갑니다.  
+   근거: [질문 “역대 최고의 클래식 작곡가는 누구인가?”](https://www.genrank.com/ko-kr/q/greatest-classical-composers-all-time-ko) · [질문 “입문자에게 추천할 클래식 작곡가는?”](https://www.genrank.com/ko-kr/q/classical-composers-newcomers-ko) · [클래식 순위](https://www.genrank.com/ko-kr/c/content-music-classical)
+4. **팝 1위 Taylor Swift는 “영향력” 질문엔 6곳 만장일치, “한국에서 인기” 질문엔 0곳.**  
+   “오늘날 가장 영향력 있는 팝 스타는?” → **6곳 모두 Taylor Swift**. “한국에서 인기 많은 팝 가수 누구야?” → **방탄소년단 4곳**, Bruno Mars 2곳, Taylor Swift는 0곳.  
+   근거: [질문 “한국에서 인기 많은 팝 가수 누구야?”](https://www.genrank.com/ko-kr/q/music-pop-best-general) · [질문 “오늘날 가장 영향력 있는 팝 스타는?”](https://www.genrank.com/ko-kr/q/pop-stars-influential-today-ko) · [팝 아티스트 순위](https://www.genrank.com/ko-kr/c/content-music-pop)
 
-## GenRank.com API v2 경로
+보조 발견(같은 스냅샷에서 계산): AI 6곳 만장일치 95/160곳(59.4%) · 이번 주 급상승 1위 CU 23→8위(▲15) · 8주 연속 1위 카테고리 5곳 · 1·2위 점수 차 최소 커피 0.04점 / 최대 언어 학습 앱 157.1점 · 질문 하나에 6곳 모두 다른 1순위를 꼽은 질문 8개.
 
-모든 순위·점수·이동·질문·답변 집계는 [GenRank.com API v2](https://www.genrank.com/data/api) 에서 읽습니다. 호출 코드는 저장소 최상위 **`genrank_api.py`** (`GenRankClient`), 스냅샷 모양으로 정리하는 코드는 `scripts/fetch_data.py` 입니다.
+## 화면 안정성 — 빈 결과 · 느린 응답 · API 오류를 화면에서 알립니다
+
+페이지를 열면 첫 HTML의 저장된 스냅샷으로 카드를 즉시 그린 뒤, 같은 사이트의 `docs/data/week.json`을 `fetch(..., {cache:"no-store"})`로 다시 읽어 최신 측정을 확인합니다(`scripts/assets/app.js`의 `loadWeek`).
+
+| 상태 | 언제 | 화면에서 보이는 것 |
+| --- | --- | --- |
+| **느린 응답** | `data/week.json` 응답이 **1.2초**를 넘김 | 카드 위 상태줄이 “응답이 느립니다 — 저장된 스냅샷으로 먼저 보여드리는 중”으로 바뀌고 `.notice-slow` 배너 표시. 카드는 저장본으로 바로 쓸 수 있음 |
+| **API·네트워크 오류** | **6초** 시간 초과(`AbortController`), HTTP 4xx/5xx, 네트워크 끊김 | “최신 데이터를 불러오지 못했어요 (응답 시간 초과(6초) / HTTP 500 / 네트워크 오류)” 패널 + **다시 시도** 버튼(`data-action="retry-fetch"`) + GenRank.com 링크. 저장본으로 계속 동작 |
+| **빈 결과** | 응답 카드 배열이 비었거나 JSON이 잘못됨 | “이번 주 질문 카드가 비어 있어요” 또는 오류 패널(잘못된 형식) + 다시 시도 버튼. 첫 HTML에 내장된 데이터가 없으면 같은 자리에 빈 결과 안내 |
+| **오프라인** | `navigator.onLine === false` / `offline` 이벤트 | “인터넷에 연결되어 있지 않아요” 배너, 온라인으로 돌아오면 자동으로 다시 확인 |
+| **모르는 주소 값** | `?q=`·`?c=`에 없는 값 | “주소의 질문/주제 값을 알아볼 수 없어 오늘의 카드로 시작했어요” 배너 후 오늘의 카드 표시 |
+| **새 주차** | 다시 읽은 `week_start`가 내장 값보다 새로움 | 카드를 새 주차로 갈아 끼우고 “새 주차(YYYY-MM-DD) 측정을 불러와 갱신했습니다” 배너. 새 주차가 아직 안 올라왔으면 “아직 반영되지 않았습니다” 안내 |
+
+서버 쪽(`genrank_api.py`): 타임아웃 30초, 분당 한도 준수, 네트워크 오류·HTTP 429/5xx에 2s→4s→8s 지수 백오프(`Retry-After` 존중), 401/403은 `GenRankAuthError`, 404·기타는 `GenRankAPIError`, 빈 응답(`{}`·`[]`)·잘못된 JSON은 `GenRankEmptyResultError`, `write_snapshot()` 원자적 저장·`read_snapshot()` 검증.
+
+## 실행 방법
+
+```bash
+# 1) 의존성 (Python 3.10+)
+pip install requests jinja2 pillow pytest
+
+# 2) 저장된 스냅샷(data/snapshot.json)으로 정적 사이트 빌드 → docs/
+python scripts/build_site.py
+
+# 3) 테스트 (64개) + 브라우저 코드 동작 점검
+pytest scripts/tests -q
+python scripts/tests/js_harness_check.py
+
+# 4) 미리보기 (정적 서버)
+python -m http.server 8000 -d docs
+# → http://localhost:8000/ , http://localhost:8000/insights/ , http://localhost:8000/c/products-food-coffee/
+
+# 5) (선택) GenRank.com API에서 새 데이터 읽기 — 키는 환경변수로만, 저장소에 적지 않는다
+export GENRANK_API_KEY=...
+python genrank_api.py --check      # GET /models 로 연결·인증 확인
+python scripts/fetch_data.py       # 16개 주제 순위·히스토리·매트릭스·질문·질문 결과 → data/snapshot.json
+python scripts/weekly_update.py    # 새 주차(일요일 00:00 KST)일 때만 다시 읽고 docs/ 재빌드
+python scripts/fetch_site_audit.py # (선택) 상위 브랜드 공식 사이트의 AI 크롤러 개방 현황 → data/site_audit.json
+```
+
+`docs/data/week.json`은 `build_site.py`가 만들고, 페이지의 “최신 측정 확인”이 이 파일을 다시 읽습니다.
+
+## 사용한 GenRank.com API 경로
+
+호출 코드는 저장소 최상위 **`genrank_api.py`** (`GenRankClient`) 한 곳에 있고, `scripts/fetch_data.py`가 이를 import해 스냅샷으로 정리합니다. 키는 환경변수 `GENRANK_API_KEY`로만 받습니다.
 
 | 경로 | 쓰는 곳 |
 | --- | --- |
-| `GET /categories/{key}/rankings?language=ko&limit=10` | 이번 주 순위 1~10위, 지난주 순위(`previous_rank`), 점수 |
-| `GET /categories/{key}/history?language=ko&weeks=8&top=10` | 최근 8주 1위와 주별 순위, 연속 1위 주 수 |
-| `GET /categories/{key}/matrix?language=ko&limit=10` | “AI 6곳 중 N곳이 답변에 언급”과 만장일치·의견 갈림 계산 |
+| `GET /categories/{key}/rankings?language=ko&limit=10` | 이번 주 순위 1~10위, 점수, 지난주 순위 → 카드의 **공식 1위** |
+| `GET /categories/{key}/history?language=ko&weeks=8&top=10` | 최근 8주 1위·주별 순위 → 연속 1위, 8주 기록 |
+| `GET /categories/{key}/matrix?language=ko&limit=10` | AI 6곳 중 N곳 언급(만장일치·의견 갈림) |
 | `GET /categories/{key}/questions?language=ko&limit=8` | 카테고리가 AI 6곳에 묻는 질문 목록 |
-| `GET /questions/{slug}/results?language=ko` | 질문별 최근 4주 답변 등장 횟수, 모델별 첫 추천 |
-| `GET /models?language=ko` | AI 6곳 패널과 가중치 |
-| `GET /runs?language=ko&weeks=1` | 주간 측정 상태 |
+| `GET /questions/{slug}/results?language=ko` | 질문별 최근 4주 집계와 **모델별 1순위 추천**(`model_picks`) → 카드의 **AI 1순위** |
+| `GET /models?language=ko` · `GET /runs?language=ko&weeks=1` | AI 6곳 패널과 주간 측정 상태 |
 
-### `genrank_api.py` 가 처리하는 것
+GenRank.com 원문 링크는 실제 페이지에서 확인한 패턴만 씁니다: 카테고리 `/ko-kr/c/{key}` · 브랜드 `/ko-kr/e/{URL 인코딩 slug}` · 질문 `/ko-kr/q/{slug}` · 주간 에디션 `/ko-kr/w/{YYYY-NN}/c/{key}`.
 
-- **실제 호출**: `requests.Session` 으로 `https://www.genrank.com/api/v2` 를 부르고 `Authorization: Bearer $GENRANK_API_KEY` 헤더를 붙입니다. 키는 환경변수로만 받고 저장소·HTML·스냅샷·로그에 남기지 않습니다.
-- **캐시**: 응답을 `data/raw/` 에 요청별 JSON 으로 저장해 한 주 동안 재사용합니다 (`refresh=True` 면 무시).
-- **분당 제한**: 기본 29 요청/분 (GenRank 한도 30/분에 여유).
-- **지수 백오프 재시도**: 타임아웃·네트워크 오류·HTTP 429/5xx 에 2s→4s→8s 로 재시도하고 `Retry-After` 를 존중합니다.
-- **명확한 오류**: 401/403 은 `GenRankAuthError`, 404·기타 HTTP 오류는 `GenRankAPIError`, 빈 응답(`{}`·`[]`)·잘못된 JSON 은 `GenRankEmptyResultError`, 재시도 후에도 429/5xx 면 `GenRankRateLimitError`.
-- **스냅샷 저장**: `write_snapshot()` 이 검사 후 임시 파일에 쓰고 원자적으로 바꿔 끼우며, `read_snapshot()` 이 없거나 빈 스냅샷을 걸러 냅니다. `python genrank_api.py --check` 로 연결을 확인할 수 있습니다.
+### 응답 캐시와 주간 자동 갱신
 
-### 파생 계산 (지어낸 데이터 없음)
+- **저장**: `genrank_api.GenRankClient`가 응답을 `data/raw/`에 요청별 JSON으로 캐시하고(한 주 동안 재사용), `scripts/fetch_data.py`가 `data/snapshot.json`으로, `build_site.py`가 `docs/data/week.json`으로 저장합니다. 화면은 저장본으로 먼저 그리고, 새 주차가 나오면 다시 읽습니다.
+- **주간 갱신**: `scripts/weekly_update.py` — KST 기준 새 주간(일요일 00:00 시작)이면 API에서 다시 읽어 스냅샷을 바꾸고 `docs/`를 재빌드합니다. 이미 이번 주 스냅샷이 있으면 API를 부르지 않고, 갱신 실패 시 저장 스냅샷을 유지합니다(종료 코드 1). `scripts/workflow/build.yml.example`을 `.github/workflows/build.yml`로 복사하고 저장소 비밀값 `GENRANK_API_KEY`를 넣으면 매주 일요일 15:20 UTC(월요일 00:20 KST)에 같은 일을 합니다.
+- **브라우저 쪽 갱신**: 페이지를 열 때마다 `data/week.json?t=…`을 캐시 무시로 다시 읽어 `week_start`를 비교합니다. 더 새 주차면 카드·주제·주차 표기를 갈아 끼우고(새 주차 알림), 지금 시각이 속한 주가 저장 주차보다 앞서면 “아직 반영되지 않았습니다” 안내를 띄웁니다.
+- 한 주 동안 API 응답은 바뀌지 않으므로 전체 지수를 받지 않고 이 앱이 쓰는 16개 카테고리·질문·상위권만 읽습니다.
 
-- **이동 ▲▼** = 지난주 순위 − 이번 주 순위 (`previous_rank`). 지난주에 없던 이름은 “신규”.
-- **AI 6곳 중 N곳** = 매트릭스 응답의 6개 표면 중 최근 4주 답변에서 이 이름이 한 번 이상 나온 표면 수.
-- **N주 연속 1위** = 히스토리 응답에서 최신 주부터 이어지는 1위 주 수.
-- **만장일치 / 의견 갈림** = `surfaces == total_surfaces` / `surfaces <= total_surfaces / 2`.
-- **질문 페이지의 등장 횟수** = 질문 결과 응답의 최근 4주 셀(mentions) 합과, 답변에 포함한 표면 수.
+## 디자인 — 이 서비스를 위해 정한 것 (흔한 AI 디자인을 쓰지 않습니다)
 
-## 저장·갱신 (응답 캐시)
+- **색 4가지 고체색만**: 종이 `#f3ecdf` · 먹 `#1a1713` · 주홍 `#c63f23`(뒤집힘·강조) · 소나무 `#1f4a44`(공식 1위·유지). 선 `#d2c5ad`·`#a89a82`.
+  - **쓰지 않은 것**: 그라데이션 0개(테스트가 `linear-gradient` 부재를 검사), 보라·파랑 계열 0개, 빛나는 유리 상자 0개, 이모지 아이콘 0개, 왼쪽 색 띠 카드 0개(안내 배너도 위쪽 3px 규칙선으로 구분), 비슷한 카드·숫자 상자 격자 없음.
+- **글꼴**: 제목 Noto Serif KR 900/700, 본문 Noto Sans KR 400/500/700, 카드 번호·점수는 시스템 고정폭(`--mono`). 크기 계단 11.5 → 12 → 13.5 → 15.5 → 18 → 21 → 24 → clamp(1.72rem…3.3rem).
+- **여백**: 4px 눈금. 본문 좌우 18px(휴대폰) → 28px(760px 이상). 카드 안쪽 14px → 22px.
+- **정보 순서**: 질문(무엇) → 1순위와 공식 1위의 대비(놀라움) → 내 선택(행동) → 근거·원문 링크 → 48장 표(검색 노출).
+- **휴대폰 우선(mobile-first)**: `scripts/assets/style.css`는 390×844 기준 기본 규칙으로 쓰고 `@media (min-width: 760px)`에서 넓은 화면 배치를 더합니다. 주요 버튼 터치 영역 44px, `prefers-reduced-motion`에서 회전 애니메이션을 끕니다. 카드 뒤집기는 CSS `perspective`·`rotateY` 3D 회전(`.flip-card.is-flipping-out/.is-flipping-in`).
+- **실제 화면 캡처**: `screenshots/home-mobile-390x844.png`(780×1688 = 390×844@2x) · `home-desktop-1280x720.png` · `flip-mobile-390x844.png`(질문을 뒤집은 카드) · `category-mobile-390x844.png` · `category-desktop-1280x720.png` · `insights-mobile-390x844.png` · `insights-desktop-1280x720.png` — 배포된 GitHub Pages를 실제로 열어 캡처했습니다.
 
-- `scripts/fetch_data.py` 가 `genrank_api.GenRankClient` 로 위 응답을 읽어 `data/snapshot.json` 에 저장합니다. 사이트는 이 스냅샷으로 정적 HTML을 만듭니다.
-- **API 키는 저장소에 없습니다.** 키는 실행하는 사람(또는 에이전트)의 비밀 보관함/환경변수 `GENRANK_API_KEY` 로만 넘어가며, 화면·HTML·스냅샷 어디에도 들어가지 않습니다.
-- **`scripts/weekly_update.py`** — 새 주차(일요일 00:00 KST 시작)가 되면 API에서 다시 읽어 스냅샷을 저장하고 `docs/` 를 다시 빌드합니다. 이번 주 스냅샷이 이미 있으면 API를 부르지 않고, API 오류로 갱신하지 못하면 저장된 스냅샷을 그대로 두고 사이트를 다시 만듭니다(종료 코드 1). 매주 월요일 00:20 KST 예약 실행이 같은 일을 합니다.
-- 이 저장소를 포크해 GitHub Actions로 돌리려면 `scripts/workflow/build.yml.example` 을 `.github/workflows/build.yml` 로 복사하고 저장소 비밀값에 `GENRANK_API_KEY` 를 넣으면 됩니다.
-- 한 주 동안 API 응답은 바뀌지 않으므로 빈도를 줄이고, 전체 지수가 아니라 이 앱이 쓰는 16개 카테고리와 상위권만 읽습니다(전체 지수 재배포 없음).
-- `data/raw/` 는 응답 캐시이며 저장소에 커밋하지 않습니다.
+## 개인 기록 · 공유 · 캘린더(.ics)
 
-## GenRank.com 연결 (검증한 링크 패턴)
-
-GenRank.com의 실제 페이지에서 확인한 패턴만 씁니다.
-
-| 대상 | 패턴 |
-| --- | --- |
-| 카테고리 | `https://www.genrank.com/ko-kr/c/{key}` |
-| 브랜드(엔티티) | `https://www.genrank.com/ko-kr/e/{URL 인코딩 slug}` |
-| 질문 | `https://www.genrank.com/ko-kr/q/{slug}` |
-| 주간 에디션(영구 주소) | `https://www.genrank.com/ko-kr/w/{YYYY-NN}/c/{key}` |
-
-홈의 오늘 카드·7일 칸·슬롯 목록·바뀐 것·데이터 발견, 카테고리 순위 행·로테이션·연속 1위·질문, 브랜드/질문 페이지의 모든 데이터 행에 해당 원문 링크가 붙습니다.
-
-## 화면 안정성
-
-- **프런트엔드**: 잘못된 `?slots=`(모르는 슬롯·빈 값·중복), 내장 데이터 누락·손상, 슬롯별 빈 순위, 오프라인 상태, 새 주차 미반영을 친절한 안내 배너로 알리고 화면은 깨지지 않습니다. JavaScript가 없어도 정적 HTML의 순위·원문 링크는 그대로 보입니다.
-- **백엔드**: 타임아웃(30초)·429/5xx 지수 백오프·401/403 구분·빈 응답 방어·원자적 스냅샷 저장(위 `genrank_api.py`).
-- **모바일**: 390×844에서 가로 넘침 없음, 주요 버튼 터치 영역 44px 이상 (`screenshots/` 참고).
-- **테스트**: `pytest scripts/tests -q` — **55개 통과** (API 오류·캐시·스냅샷, 인사이트 계산, `.ics` 생성·줄깼기, GenRank 링크 패턴, 비밀값 검사, 스크린샷).
+- **내 카드**: 카드에서 이름을 누르면 `localStorage`의 `picks[주차][질문]`에 저장되고 “이번 주 내 카드” 티켓(날짜·주차·질문·내 선택·AI 동률·공식 1위 유지/뒤집기)으로 보입니다.
+- **내가 뒤집은 카드**: 저장할 때마다 날짜·질문·내 선택·“공식 1위 뒤집음/유지”가 기록에 쌓입니다(최근 20개 표시, 60개 보관).
+- **토요일 알림(.ics)**: `buildIcs()`가 RFC 5545 종일 일정(75옥텟 줄 접기, CRLF)을 만들어 `rank-routine-pick-YYYY-MM-DD.ics`로 내려받습니다. 이번 주 7일 질문 달력은 `docs/flip-week.ics`(7개 일정, 서버 생성).
+- **질문 링크 복사**: `?q=질문-slug` 링크를 클립보드에 복사합니다. 링크를 연 사람은 같은 질문 카드로 바로 시작합니다(`?c=주제-key`는 그 주제의 첫 질문).
+- **다음 새 순위 카운트다운**: 헤더 아래 “다음 새 순위 2027-01-03 일요일 00:00(KST) · N시간 M분 뒤”를 1분마다 갱신합니다.
 
 ## 폴더 구조
 
 ```
-genrank_api.py     ★ GenRank.com API v2 클라이언트 (저장소 최상위 · 단일 소스)
+genrank_api.py        ★ GenRank.com API v2 클라이언트 (저장소 최상위 · 단일 소스)
 scripts/
-  config.py        슬롯 16종(제목·GenRank 카테고리 key)
-  fetch_data.py    genrank_api → data/snapshot.json
-  weekly_update.py 주간 갱신 (새 주차일 때만 다시 읽고 빌드)
-  derive.py        이동·연속 1위·로테이션·인사이트·.ics 계산 (순수 함수)
-  build_site.py    snapshot → docs/ (HTML 228쪽, OG 이미지, routine.ics, sitemap)
-  assets/          style.css · app.js · favicon.svg
-  templates/       base / index / categories / category / brand / question / insights / about / 404
-  tests/           pytest
-data/snapshot.json 이번 주 캐시 (API 응답에서 추린 것)
-docs/              정적 빌드 산출물 (GitHub Pages 가 이 폴더를 배포)
-screenshots/       모바일(390×844)·데스크톱(1280×720) 실제 페이지 스크린샷
-```
-
-## 직접 실행하기
-
-```bash
-# 1) 의존성
-pip install requests jinja2 pillow pytest
-
-# 2) (선택) 새 데이터 읽기 — 환경변수로만 키를 받는다
-export GENRANK_API_KEY=...        # 저장소·채팅·로그에 남기지 않는다
-python genrank_api.py --check     # 연결 확인
-python scripts/fetch_data.py      # data/snapshot.json 갱신 (캐시·분당 29회 제한·재시도)
-python scripts/weekly_update.py   # 새 주차일 때만 다시 읽고 빌드
-
-# 3) 정적 사이트 빌드
-python scripts/build_site.py      # docs/ 생성
-
-# 4) 테스트
-pytest scripts/tests -q
-
-# 5) 미리보기
-python -m http.server 8000 -d docs
+  config.py           16개 주제(짧은 이름·GenRank 카테고리 key)
+  fetch_data.py       genrank_api → data/snapshot.json
+  fetch_site_audit.py (선택) /entities/{id}/overview → data/site_audit.json
+  weekly_update.py    주간 갱신 (새 주차일 때만 다시 읽고 빌드)
+  derive.py           이동·연속 1위·인사이트·질문 뒤집기(first_pick_tally, question_flips, daily_flip_card)·.ics
+  build_site.py       snapshot → docs/ (HTML 228쪽, OG 이미지, data/week.json, flip-week.ics, sitemap)
+  assets/             style.css · app.js · favicon.svg
+  templates/          base / index / categories / category / brand / question / insights / about / 404
+  tests/              pytest (64개) · js_harness_check.py (app.js 동작 점검)
+data/snapshot.json    이번 주 캐시 (API 응답에서 추린 것)
+data/site_audit.json  (선택) 상위 브랜드 공식 사이트 AI 크롤러 개방 현황
+docs/                 정적 빌드 산출물 (GitHub Pages 가 이 폴더를 배포)
+screenshots/          실제 배포 화면 캡처 (휴대폰 390×844·데스크톱 1280×720)
 ```
 
 ## 검색 노출
 
-- 정적 생성: 모든 순위·이름·설명이 첫 HTML에 들어 있습니다.
-- 페이지마다 그 내용에 맞는 `<title>`, `meta description`, `og:image`(1200×630 PNG), canonical.
-- 브랜드(`/b/{slug}/`) · 카테고리(`/c/{key}/`) · 질문(`/q/{slug}/`) · 데이터 발견(`/insights/`) 마다 따로 열리는 주소, `sitemap.xml`, `robots.txt`(차단 없음).
-- OG 이미지는 `scripts/build_site.py` 가 같은 스냅샷으로 생성합니다(Noto Serif/Sans KR, SIL OFL).
+- 정적 생성: 질문 48개·1순위·공식 1위·16개 주제 1위·설명이 첫 HTML에 들어 있습니다.
+- 페이지마다 내용에 맞는 `<title>`, `meta description`, `og:image`(1200×630 PNG), canonical.
+- 브랜드 `/b/{slug}/` · 카테고리 `/c/{key}/` · 질문 `/q/{slug}/` · 데이터 발견 `/insights/` · 소개 `/about/` · `sitemap.xml` · `robots.txt`(차단 없음), `noindex` 없음.
 
 ## 출처와 라이선스
 
-- 데이터: **출처: GenRank.com** — AI 6곳이 같은 질문에 답한 내용에서 이름이 나온 정도를 점수로 만든 순위입니다. 점수는 같은 주·같은 카테고리 안에서만 비교합니다.
-- AI가 추천한 순위를 품질이나 판매 순위처럼 말하지 않습니다.
+- 데이터: **출처: GenRank.com** — AI 6곳이 같은 질문에 답한 내용에서 이름이 나온 정도를 점수로 만든 순위입니다. 점수는 같은 주·같은 카테고리 안에서만 비교합니다. AI가 추천한 순위를 품질이나 판매 순위처럼 말하지 않습니다.
 - 글꼴: Noto Sans KR, Noto Serif KR (Google Fonts, SIL Open Font License 1.1)
-- 코드: MIT License (`LICENSE`)
-- 이 저장소는 GenRank.com 공모전(2027) 개발 트랙 출품작입니다.
+- 코드: MIT License (`LICENSE`) · 이 저장소는 GenRank.com 공모전(2027) 개발 트랙 출품작입니다.
 
 ## 시연 영상
 
-- 1920×1080 · 89초 · 한국어 나레이션: `downloads/랭크루틴_시연영상_1080p.mp4` (YouTube 공개 업로드)
+- 1920×1080 · 89초 · 한국어 나레이션: `downloads/랭크루틴_시연영상_1080p.mp4` (YouTube 공개: <https://www.youtube.com/watch?v=wpAi8v-Skeg>)

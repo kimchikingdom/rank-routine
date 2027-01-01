@@ -529,3 +529,133 @@ def build_ics(
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(ics_fold(line) for line in lines) + "\r\n"
+
+
+# ── 질문 뒤집기 (Rank Flip) ─────────────────────────────────────────────
+# GenRank.com 질문 결과(model_picks)에서 AI 6곳이 각각 '가장 먼저 꼽은 이름'을 세어,
+# 같은 카테고리의 공식 1위(rankings[0])와 나란히 견준다. 지어낸 값은 없다.
+def first_pick_tally(qres: dict[str, Any]) -> dict[str, Any]:
+    """질문 결과 하나에서 모델별 1순위 추천을 세어 돌려준다.
+
+    - picks: 모델별 1순위 (model, name, slug) — 1순위를 꼽지 않은 모델은 missing.
+    - tally: 이름별 득표 내림차순 (동점은 먼저 나온 순서).
+    - answered: 1순위를 꼽은 모델 수, distinct: 서로 다른 이름 수.
+    """
+    picks: list[dict[str, Any]] = []
+    missing = 0
+    for m in qres.get("model_picks") or []:
+        plist = m.get("picks") or []
+        p = plist[0] if plist else None
+        if isinstance(p, dict) and p.get("name"):
+            picks.append({"model": m.get("name"), "name": p.get("name"), "slug": p.get("slug")})
+        else:
+            missing += 1
+    order: list[str] = []
+    counts: dict[str, int] = {}
+    slugs: dict[str, str] = {}
+    for p in picks:
+        n = p["name"]
+        if n not in counts:
+            order.append(n)
+            counts[n] = 0
+            if p.get("slug"):
+                slugs[n] = p["slug"]
+        counts[n] += 1
+    tally = [
+        {"name": n, "slug": slugs.get(n), "votes": counts[n]}
+        for n in sorted(order, key=lambda n: (-counts[n], order.index(n)))
+    ]
+    return {
+        "picks": picks,
+        "tally": tally,
+        "answered": len(picks),
+        "missing": missing,
+        "distinct": len(counts),
+    }
+
+
+def question_flips(categories: dict[str, Any]) -> dict[str, Any]:
+    """48개 질문 카드 — 공식 1위 vs 그 질문에 대한 AI 6곳의 1순위."""
+    cards: list[dict[str, Any]] = []
+    for key, cat in categories.items():
+        rankings = cat.get("rankings") or []
+        row1 = rankings[0] if rankings else None
+        for slug, q in (cat.get("question_results") or {}).items():
+            t = first_pick_tally(q)
+            tally = t["tally"]
+            top_pick = tally[0]["name"] if tally else None
+            top_votes = tally[0]["votes"] if tally else 0
+            top1_name = row1.get("name") if row1 else None
+            top1_votes = next((x["votes"] for x in tally if top1_name and x["name"] == top1_name), 0)
+            answered = t["answered"]
+            cards.append(
+                {
+                    "key": key,
+                    "category_name": cat.get("name_ko"),
+                    "slot": cat.get("slot"),
+                    "slug": slug,
+                    "text": q.get("text") or "",
+                    "week_start": q.get("week_start") or cat.get("week_start"),
+                    "top1": {
+                        "name": row1.get("name") if row1 else None,
+                        "slug": row1.get("slug") if row1 else None,
+                        "id": row1.get("id") if row1 else None,
+                        "rank": row1.get("rank") if row1 else None,
+                        "score": row1.get("score") if row1 else None,
+                        "previous_rank": row1.get("previous_rank") if row1 else None,
+                    },
+                    "tally": tally,
+                    "answered": answered,
+                    "missing": t["missing"],
+                    "distinct": t["distinct"],
+                    "top_pick": top_pick,
+                    "top_votes": top_votes,
+                    "top1_votes": top1_votes,
+                    "top1_absent": top1_votes == 0,
+                    "top1_plurality": bool(top_pick) and top_pick == top1_name,
+                    "majority_other": bool(top_pick) and top_pick != top1_name and top_votes * 2 >= answered > 0,
+                    "unanimous": answered > 0 and t["distinct"] == 1,
+                    "unanimous_other": answered > 0 and t["distinct"] == 1 and top_pick != top1_name,
+                    "all_different": answered >= 5 and t["distinct"] == answered,
+                }
+            )
+    total = len(cards)
+    absent = sum(1 for c in cards if c["top1_absent"])
+    present = total - absent
+    majority_other = [c for c in cards if c["majority_other"]]
+    unanimous_other = [c for c in cards if c["unanimous_other"]]
+    unanimous_top1 = [c for c in cards if c["unanimous"] and c["top_pick"] == (c["top1"]["name"] or None)]
+    all_different = [c for c in cards if c["all_different"]]
+    swing_categories = []
+    for key, cat in categories.items():
+        cs = [c for c in cards if c["key"] == key]
+        votes = [c["top1_votes"] for c in cs]
+        if cs and max(votes) > 0 and min(votes) == 0:
+            swing_categories.append(key)
+    return {
+        "cards": cards,
+        "total": total,
+        "top1_absent": absent,
+        "top1_present": present,
+        "top1_absent_pct": round(100 * absent / total, 1) if total else 0.0,
+        "top1_plurality": sum(1 for c in cards if c["top1_plurality"]),
+        "majority_other": majority_other,
+        "unanimous_other": unanimous_other,
+        "unanimous_top1": unanimous_top1,
+        "all_different": all_different,
+        "swing_categories": swing_categories,
+        "answered_models": sorted({c["answered"] for c in cards}),
+    }
+
+
+def daily_flip_card(cards: list[dict[str, Any]], today: date) -> dict[str, Any] | None:
+    """날짜마다 한 장씩 — 오늘의 뒤집기 카드.
+
+    가장 눈에 띄는 카드(공식 1위가 아닌 다른 이름이 과반 이상 1순위를 받은 질문)를
+    날짜 순번(ordinal)으로 하루에 한 장씩 돌린다 — 매일 00:00(KST) 새 카드.
+    """
+    if not cards:
+        return None
+    featured = [c for c in cards if c["majority_other"]]
+    pool = featured if featured else cards
+    return pool[today.toordinal() % len(pool)]

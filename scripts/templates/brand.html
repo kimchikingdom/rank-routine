@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">오늘의 루틴</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">루틴 종류</a><span aria-hidden="true"> / </span><span>{{ brand.name }}</span></nav>
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">질문 뒤집기</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><span>{{ brand.name }}</span></nav>
 
   <section class="page-head">
-    <p class="kicker">브랜드 · {% for a in brand.appearances %}{{ a.slot_title }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    <p class="kicker">브랜드 · {% for a in brand.appearances %}{{ a.cat_name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
     <h1 class="page-title">{{ brand.name }}</h1>
     <p class="lede">
       GenRank.com {{ brand.week_start }} 주차에서
@@ -20,10 +20,10 @@
   <section class="appearance" aria-labelledby="ap-{{ loop.index }}">
     <header class="sec-head">
       <div>
-        <h2 id="ap-{{ loop.index }}">{{ a.slot_title }} · <a href="{{ a.cat_path }}">{{ a.cat_name }}</a></h2>
+        <h2 id="ap-{{ loop.index }}"><a href="{{ a.cat_path }}">{{ a.cat_name }}</a> 순위</h2>
         <p class="sec-sub">{{ a.cat_name }} 순위 1~10 중 {{ a.rank }}위 · {{ brand.week_start }} 주차 · <a href="{{ a.cat_genrank_url }}" rel="noopener">GenRank.com {{ a.cat_name }} 순위</a> · <a href="{{ a.cat_edition_url }}" rel="noopener">{{ brand.week_start }} 에디션</a></p>
       </div>
-      <p class="progress">{% if a.rank <= 7 %}{{ a.day_label }}요일 몫{% else %}7위 밖{% endif %}</p>
+      <p class="progress">{{ a.rank }}위</p>
     </header>
     <dl class="stat-row">
       <div><dt>이번 주</dt><dd><strong>{{ a.rank }}위</strong> <span class="move move-{{ a.move.kind }}">{{ a.move.text }}</span></dd></div>
@@ -39,7 +39,7 @@
         <tbody><tr><th scope="row">순위</th>{% for h in a.history %}<td{% if h.is_latest %} class="is-latest"{% endif %}>{% if h.rank %}{{ h.rank }}위{% else %}–{% endif %}</td>{% endfor %}</tr></tbody>
       </table>
     </div>
-    <p class="fine">이번 주 로테이션: 일요일 1위부터 토요일 7위 순서로 배치됩니다. {% if a.rank <= 7 %}이 브랜드는 <strong>{{ a.day_label }}요일</strong> 몫입니다.{% else %}이 브랜드는 7위 밖이라 이번 주 7일 로테이션에는 들어가지 않습니다.{% endif %} <a href="{{ a.cat_path }}">{{ a.cat_name }} 전체 순위 보기 →</a></p>
+    <p class="fine">이 이름이 이번 주 질문들의 1순위 추천에 몇 곳이나 올랐는지는 <a href="{{ a.cat_path }}">{{ a.cat_name }} 질문 뒤집기</a>에서 볼 수 있습니다.</p>
   </section>
   {% endfor %}
 
@@ -54,7 +54,7 @@
   </section>
 
   {% if brand.related %}
-  <nav class="siblings" aria-label="같은 슬롯의 다른 순위">
+  <nav class="siblings" aria-label="같은 주제의 다른 순위">
     <h2>{{ brand.related_title }}의 다른 순위</h2>
     <ul>
       {% for r in brand.related %}

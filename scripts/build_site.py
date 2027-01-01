@@ -63,6 +63,11 @@ class Site:
         self.categories = snapshot["categories"]
         self.cat_by_slot = {c["slot"]: c for c in self.categories.values()}
 
+        # 질문 뒤집기 — 48개 질문 카드 (공식 1위 vs AI 6곳 1순위).
+        self.flip = derive.question_flips(self.categories)
+        self.today_flip = derive.daily_flip_card(self.flip["cards"], self.today_kst)
+        self.next_edition = (date.fromisoformat(self.week_start) + timedelta(days=7)).isoformat()
+
         # 브랜드 페이지: 상위 10위에 오른 이름들
         self.entities: dict[str, dict[str, Any]] = {}
         for slot in self.slots:
@@ -119,6 +124,7 @@ class Site:
                 "dates": self.dates,
                 "md_range": f"{self.dates[0]['md']} {self.dates[0]['label']} – {self.dates[-1]['md']} {self.dates[-1]['label']}",
                 "prev_start": self.prev_start,
+                "next_edition": self.next_edition,
             },
             "build_today_long": f"{self.today_kst.month}월 {self.today_kst.day}일 {derive.WEEKDAY_KO[self.today_index]}요일",
             "today_index": self.today_index if self.today_in_week else -1,
@@ -276,92 +282,265 @@ class Site:
             "highlights": highlights,
         }
 
+    # ── 질문 뒤집기 (49장 카드) ────────────────────────────────────────
+    def enrich_flip(self, card: dict[str, Any], root: str = "") -> dict[str, Any]:
+        """질문 카드 하나에 화면용 링크·문장을 붙인다 (모든 값은 스냅샷에서 계산)."""
+        key = card["key"]
+        slug = card["slug"]
+        cat = self.categories[key]
+        top1 = card["top1"]
+        answered = card["answered"] or 0
+        tally = []
+        for t in card["tally"]:
+            tally.append(
+                {
+                    "name": t["name"],
+                    "slug": t.get("slug"),
+                    "votes": t["votes"],
+                    "pct": round(100 * t["votes"] / answered) if answered else 0,
+                    "is_top1": bool(top1.get("name")) and t["name"] == top1["name"],
+                    "genrank_url": derive.genrank_entity_url(t["slug"]) if t.get("slug") else None,
+                    "path": f"{root}b/{qslug(t['slug'])}/" if t.get("slug") in self.entities else None,
+                }
+            )
+        top1_mv = derive.move(top1.get("rank"), top1.get("previous_rank"))
+        if derive.is_first_edition(cat):
+            top1_mv = {"kind": "none", "delta": 0, "text": "첫 측정"}
+        # 이번 주 내 1위로 고를 수 있는 이름 — 1순위 상위 3개 + (빠졌으면) 공식 1위
+        pick_options = [
+            {"name": t["name"], "votes": t["votes"], "is_top1": t["is_top1"]} for t in tally[:3]
+        ]
+        picked_names = {o["name"] for o in pick_options}
+        if top1.get("name") and top1["name"] not in picked_names:
+            pick_options.append({"name": top1["name"], "votes": card["top1_votes"], "is_top1": True})
+        rest = tally[3:]
+        top_pick_url = derive.genrank_entity_url(tally[0]["slug"]) if tally and tally[0].get("slug") else None
+        return {
+            **card,
+            "id": slug,
+            "top_pick_url": top_pick_url,
+            "pick_options": pick_options,
+            "rest_names": len(rest),
+            "rest_votes": sum(t["votes"] for t in rest),
+            "week": self.week_start,
+            "edition": self.edition,
+            "short": cat.get("slot") and self.slot_by_id[cat["slot"]]["short"] or card.get("category_name"),
+            "tally": tally,
+            "top1": {
+                **top1,
+                "path": f"{root}b/{qslug(top1['slug'])}/" if top1.get("slug") in self.entities else None,
+                "genrank_url": derive.genrank_entity_url(top1["slug"]) if top1.get("slug") else None,
+                "move": top1_mv,
+            },
+            "cat_path": f"{root}c/{key}/",
+            "cat_url": derive.genrank_category_url(key),
+            "edition_url": derive.genrank_category_url(key, self.edition),
+            "q_path": f"{root}q/{qslug(slug)}/",
+            "q_url": derive.genrank_question_url(slug),
+            "flip_url": f"{root}?q={qslug(slug)}",
+        }
+
+    @staticmethod
+    def card_payload(c: dict[str, Any]) -> dict[str, Any]:
+        """브라우저(JS)로 넘기는 질문 카드 한 장 — 상대 경로(루트 = 홈)."""
+        return {
+            "id": c["slug"],
+            "no": c.get("no"),
+            "key": c["key"],
+            "cat": c["category_name"],
+            "short": c["short"],
+            "q": c["text"],
+            "week": c["week_start"],
+            "top1": {
+                "name": c["top1"]["name"],
+                "slug": c["top1"]["slug"],
+                "rank": c["top1"]["rank"],
+                "score": c["top1"]["score"],
+                "move": c["top1"]["move"]["text"],
+                "moveKind": c["top1"]["move"]["kind"],
+                "path": c["top1"]["path"],
+                "url": c["top1"]["genrank_url"],
+            },
+            "tally": [
+                {
+                    "name": t["name"],
+                    "votes": t["votes"],
+                    "pct": t["pct"],
+                    "slug": t["slug"],
+                    "url": t["genrank_url"],
+                    "path": t["path"],
+                    "isTop1": t["is_top1"],
+                }
+                for t in c["tally"]
+            ],
+            "answered": c["answered"],
+            "missing": c["missing"],
+            "distinct": c["distinct"],
+            "topPick": c["top_pick"],
+            "topPickUrl": c.get("top_pick_url"),
+            "topVotes": c["top_votes"],
+            "top1Votes": c["top1_votes"],
+            "flags": {
+                "absent": c["top1_absent"],
+                "majorityOther": c["majority_other"],
+                "unanimous": c["unanimous"],
+                "allDiff": c["all_different"],
+            },
+            "qPath": c["q_path"],
+            "qUrl": c["q_url"],
+            "catPath": c["cat_path"],
+            "catUrl": c["cat_url"],
+            "editionUrl": c["edition_url"],
+        }
+
+    def flip_context(self, root: str = "") -> dict[str, Any]:
+        """질문 뒤집기 카드·통계·대표 예시 (홈·인사이트·소개에서 함께 쓴다)."""
+        cards = [self.enrich_flip(c, root) for c in self.flip["cards"]]
+        for i, c in enumerate(cards):
+            c["no"] = i + 1
+        by_key: dict[str, list[dict[str, Any]]] = {}
+        for c in cards:
+            by_key.setdefault(c["key"], []).append(c)
+
+        def pick(key: str, slug: str) -> dict[str, Any] | None:
+            for c in by_key.get(key, []):
+                if c["slug"] == slug:
+                    return c
+            return None
+
+        # 대표 대비 예시 — 같은 카테고리에서 질문만 바꿨을 때 1순위가 뒤집힌 실제 질문들
+        examples = []
+        for key, label in (
+            ("content-film-korean", "한국 영화"),
+            ("content-music-classical", "클래식"),
+            ("content-music-pop", "팝"),
+        ):
+            qs = sorted(by_key.get(key, []), key=lambda c: c["slug"])
+            if qs:
+                examples.append({"key": key, "name": label, "category_name": qs[0]["category_name"], "cards": qs})
+        today_card = self.enrich_flip(self.today_flip, root) if self.today_flip else (cards[0] if cards else None)
+        return {
+            "cards": cards,
+            "by_key": by_key,
+            "today": today_card,
+            "examples": examples,
+            "total": self.flip["total"],
+            "top1_absent": self.flip["top1_absent"],
+            "top1_absent_pct": self.flip["top1_absent_pct"],
+            "top1_present": self.flip["top1_present"],
+            "top1_plurality": self.flip["top1_plurality"],
+            "majority_other": self.flip["majority_other"],
+            "unanimous_other": self.flip["unanimous_other"],
+            "unanimous_top1": self.flip["unanimous_top1"],
+            "all_different": self.flip["all_different"],
+            "swing_categories": self.flip["swing_categories"],
+            "answered_models": self.flip["answered_models"],
+        }
+
     # ── 페이지 ─────────────────────────────────────────────────────────
     def build_home(self) -> None:
         root = ""
+        flip = self.flip_context(root)
         cards = [self.slot_card(s, root) for s in self.slots]
-        default_cards = [c for c in cards if c["is_default"]]
-        today_index = self.today_index if self.today_in_week else 0
-
-        default_slot_cards = []
-        for c in default_cards:
-            it = c["rotation"][today_index]
-            default_slot_cards.append({**c, "today": it})
-
         insights = self.insight_context(root)
         highlights = insights["highlights"]
 
-        # 브라우저에서 다시 그릴 데이터 (16개 슬롯 × 10위) — 각 항목에 GenRank.com 원문 링크 포함
-        embed_slots = {}
+        # 이번 주 16가지 주제와 1위 (첫 HTML에 16개 1위 이름이 모두 들어간다)
+        top1_list = []
         for c in cards:
-            embed_slots[c["id"]] = {
-                "title": c["title"],
-                "short": c["short"],
-                "category": c["category"],
-                "catName": c["cat_name"],
-                "catPath": f"c/{c['category']}/",
-                "categoryUrl": c["genrank_url"],
-                "editionUrl": c["edition_url"],
-                "items": [
-                    {
-                        "rank": r["rank"],
-                        "id": r["id"],
-                        "slug": r["slug"],
-                        "name": r["name"],
-                        "prev": r["prev"],
-                        "move": r["move"],
-                        "consShort": r["consShort"],
-                        "consFull": r["consFull"],
-                        "path": r["path"],
-                        "genrankUrl": r["genrank_url"],
-                        "categoryUrl": r["category_url"],
-                    }
-                    for r in c["rankings"]
-                ],
-            }
-        rr_data = {
+            top1_list.append(
+                {
+                    "id": c["id"],
+                    "key": c["category"],
+                    "short": c["short"],
+                    "cat_name": c["cat_name"],
+                    "cat_path": f"c/{c['category']}/",
+                    "top1": c["top1"],
+                    "top1_path": c["top1_path"],
+                    "top1_move": c["top1_move"],
+                    "top1_note": c["top1_note"],
+                    "score": c["rankings"][0]["score"] if c["rankings"] else None,
+                    "genrank_url": c["genrank_url"],
+                    "edition_url": c["edition_url"],
+                    "flip_cards": flip["by_key"].get(c["category"], []),
+                }
+            )
+
+        payload = {
+            "schema": 2,
             "week": {
                 "start": self.week_start,
                 "end": self.dates[-1]["iso"],
                 "dates": [d["iso"] for d in self.dates],
+                "edition": self.edition,
+                "methodology": self.methodology,
+                "nextEdition": self.next_edition,
             },
             "todayIso": self.today_kst.isoformat(),
-            "edition": self.edition,
-            "defaultSlots": [c["id"] for c in default_cards],
-            "slotOrder": [s["id"] for s in self.slots],
-            "slots": embed_slots,
-            "labels": derive.WEEKDAY_KO,
             "siteUrl": config.SITE_BASE + "/",
+            "dataUrl": "data/week.json",
+            "labels": derive.WEEKDAY_KO,
+            "cards": [self.card_payload(c) for c in flip["cards"]],
+            "topics": [
+                {
+                    "key": c["category"],
+                    "id": c["id"],
+                    "short": c["short"],
+                    "name": c["cat_name"],
+                    "path": f"c/{c['category']}/",
+                    "top1": c["top1"],
+                }
+                for c in cards
+            ],
         }
+        week_json = {
+            "schema": 2,
+            "week_start": self.week_start,
+            "edition": self.edition,
+            "methodology": self.methodology,
+            "generated_at": self.snapshot.get("fetched_at"),
+            "source": "GenRank.com API v2",
+            "stats": {
+                "total": flip["total"],
+                "top1_absent": flip["top1_absent"],
+                "top1_absent_pct": flip["top1_absent_pct"],
+                "majority_other": len(flip["majority_other"]),
+                "unanimous_other": len(flip["unanimous_other"]),
+                "all_different": len(flip["all_different"]),
+            },
+            "topics": payload["topics"],
+            "cards": payload["cards"],
+        }
+
         stats = {
             "categories": len(cards),
             "entries": insights["consensus"]["entries"],
-            "questions": insights["questions"]["total"],
-            "unanimous": insights["consensus"]["unanimous"],
+            "questions": flip["total"],
+            "absent": flip["top1_absent"],
         }
         ctx = self.base_ctx(
             "",
-            title="랭크 루틴 — AI 6곳이 뽑은 순위로 만드는 주간 루틴",
-            description="이번 주 작은 선택 일곱 개를 AI 6곳이 뽑은 GenRank.com 순위 1~7위로 미리 정해 두세요. 일요일부터 토요일까지 하나씩, 해냈으면 도장을 찍는 주간 루틴 플래너.",
+            title="랭크 루틴 — 질문 한 줄로 AI 6곳의 1위가 뒤집힌다",
+            description="GenRank.com이 AI 6곳에 실제로 묻는 질문을 뒤집어 보는 1분 카드. 질문 48개 중 32개에서 이번 주 1위는 AI 6곳 어느 곳의 1순위도 아니었습니다. 이번 주 내 1위를 정하고 알림(.ics)으로 남기세요.",
             og="og/home.png",
             page_kind="home",
         )
         ctx.update(
-            card_list=cards,
-            slot_cards=cards,
-            default_slots=[c["id"] for c in default_cards],
-            default_slot_cards=default_slot_cards,
+            flip=flip,
+            today_card=flip["today"],
+            top1_list=top1_list,
             highlights=highlights,
             insights=insights,
             stats=stats,
             today_iso=self.today_kst.isoformat(),
-            rr_data=json.dumps(rr_data, ensure_ascii=False, separators=(",", ":")),
+            rr_data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            week_json=json.dumps(week_json, ensure_ascii=False, separators=(",", ":")),
             today_long=f"{self.today_kst.month}월 {self.today_kst.day}일 {derive.WEEKDAY_KO[self.today_index]}요일"
             if self.today_in_week
             else self.week_start,
         )
         self.render("index.html", "index.html", ctx)
-        # OG
+        self.write("data/week.json", ctx["week_json"] + "\n")
         self.og_home()
 
     def build_insights_page(self) -> str:
@@ -370,53 +549,51 @@ class Site:
         insights = self.insight_context(root)
         ctx = self.base_ctx(
             "insights/",
-            title="이번 주 데이터 발견 — AI 6곳 만장일치·급상승·장기 집권 | 랭크 루틴",
-            description="GenRank.com API v2 응답에서만 계산한 이번 주 발견. AI 6곳 만장일치 vs 의견 갈림, 이번 주 급상승, 연속 1위 장기 집권, 1·2위 초박빙과 독주, 질문별 AI 첫 추천 일치. 모든 수치에 원문 링크.",
+            title="이번 주 데이터 발견 — 질문이 1위를 뒤집는다 | 랭크 루틴",
+            description=f"GenRank.com API v2 응답에서만 계산한 이번 주 발견. 질문 {self.flip['total']}개 중 {self.flip['top1_absent']}개에서 공식 1위가 AI 6곳 1순위 0표, 같은 카테고리에서 질문만 바꿔도 1순위가 뒤집힘. 만장일치 vs 의견 갈림, 급상승, 장기 집권, 초박빙까지. 모든 수치에 원문 링크.",
             og="og/insights.png",
             page_kind="insights",
         )
-        ctx.update(insights=insights)
+        ctx.update(insights=insights, flip=self.flip_context(root))
         self.render("insights.html", "insights/index.html", ctx)
         self.og_simple(
             "og/insights.png",
-            "순위표 뒤에 숨은 다섯 가지 발견",
-            "만장일치 vs 의견 갈림 · 급상승 · 장기 집권 · 초박빙 · 질문 일치",
+            "질문이 1위를 뒤집는다",
+            f"질문 {self.flip['total']}개 중 {self.flip['top1_absent']}개에서 공식 1위는 1순위 0표",
             "데이터 발견",
         )
         return "insights/"
 
-    def build_routine_ics(self) -> str:
-        """기본 루틴(커피·점심·K-드라마)의 이번 주 7일 종일 일정을 docs/routine.ics 로 저장."""
+    def build_flip_week_ics(self) -> str:
+        """이번 주 7일 → 매일 한 장씩 '오늘의 질문 카드'를 종일 일정(.ics)으로 저장."""
         events = []
         for d in self.dates:
-            for slot in self.slots:
-                if not slot.get("default"):
-                    continue
-                cat = self.cat_by_slot[slot["id"]]
-                rot = derive.rotation(cat)
-                row = rot[d["index"]] if d["index"] < len(rot) else None
-                if not row:
-                    continue
-                cons = derive.consensus_for(cat, row["id"]) or {}
-                mv = derive.move(row["rank"], row["previous_rank"])
-                desc = (
-                    f"{slot['title']} {row['rank']}위 · {mv['text']}"
-                    + (f" · {cons['text']}" if cons.get("text") else "")
-                    + f" · GenRank.com {self.week_start} 주차 · 출처: GenRank.com"
-                )
-                events.append(
-                    {
-                        "date": d["iso"],
-                        "summary": f"{slot['short']}: {row['name']} ({row['rank']}위)",
-                        "description": desc,
-                        "url": derive.genrank_entity_url(row["slug"]),
-                        "category": slot["title"],
-                        "uid": f"{d['iso']}-{slot['id']}@rank-routine",
-                    }
-                )
-        ics = derive.build_ics(events, f"랭크 루틴 {self.edition} 주차 (기본 루틴)")
-        self.write("routine.ics", ics)
-        return "routine.ics"
+            day = date.fromisoformat(d["iso"])
+            card = derive.daily_flip_card(self.flip["cards"], day)
+            if not card:
+                continue
+            answered = card["answered"]
+            top1 = card["top1"]
+            desc = (
+                f"오늘의 질문: {card['text']}\n"
+                f"AI {answered}곳 중 {card['top_votes']}곳이 1순위로 꼽은 이름: {card['top_pick']}\n"
+                f"GenRank.com 이번 주 1위: {top1['name']} ({card['top1_votes']}곳이 1순위로 꼽음)\n"
+                f"GenRank.com {self.week_start} 주차 · 출처: GenRank.com\n"
+                f"{derive.genrank_question_url(card['slug'])}"
+            )
+            events.append(
+                {
+                    "date": d["iso"],
+                    "summary": f"질문 뒤집기: {card['text']}",
+                    "description": desc,
+                    "url": derive.genrank_question_url(card["slug"]),
+                    "category": "랭크 루틴 · 질문 뒤집기",
+                    "uid": f"flip-{d['iso']}@rank-routine",
+                }
+            )
+        ics = derive.build_ics(events, f"랭크 루틴 {self.edition} 주차 · 매일 질문 한 장")
+        self.write("flip-week.ics", ics)
+        return "flip-week.ics"
 
     def build_categories(self) -> None:
         cards = [self.slot_card(s, "../") for s in self.slots]
@@ -500,15 +677,17 @@ class Site:
                 )
 
             siblings = [
-                {"title": c["title"], "path": f"../../c/{c['category']}/", "top1": c["top1"]}
+                {"title": c["short"], "path": f"../../c/{c['category']}/", "top1": c["top1"]}
                 for c in cards
                 if c["id"] != slot["id"]
             ]
 
+            cat_flip_cards = [self.enrich_flip(c, "../../") for c in self.flip["cards"] if c["key"] == key]
+            cat_flip_absent = sum(1 for c in cat_flip_cards if c["top1_absent"])
             ctx = self.base_ctx(
                 f"c/{key}/",
-                title=f"{card['title']} — {cat['name_ko']} 순위와 7일 로테이션 | 랭크 루틴",
-                description=f"GenRank.com {cat['name_ko']} {self.week_start} 주차 순위 1~10위와 요일별 배치. 이번 주 1위 {card['top1']}. {card['tagline']}",
+                title=f"{cat['name_ko']} 순위 1~10과 질문 뒤집기 — 이번 주 1위 {card['top1']} | 랭크 루틴",
+                description=f"GenRank.com {cat['name_ko']} {self.week_start} 주차 순위 1~10위, 최근 8주 기록, 이 카테고리의 실제 질문 {len(cat_flip_cards)}개에서 AI 6곳이 1순위로 꼽은 이름. 질문 중 {cat_flip_absent}개에서 공식 1위 {card['top1']}는 1순위 0표.",
                 og=f"og/c/{key}.png",
                 page_kind="category",
             )
@@ -516,7 +695,9 @@ class Site:
                              "methodology": self.methodology, "history_weeks": len(weeks),
                              "history_top1": history_top1, "questions": questions,
                              "id_json": json.dumps(card["id"])},
-                       siblings=siblings, cat_insight=cat_insight)
+                       siblings=siblings, cat_insight=cat_insight,
+                       flip_cards=cat_flip_cards, flip_absent=cat_flip_absent,
+                       flip_total=self.flip["total"])
             self.render("category.html", f"c/{key}/index.html", ctx)
             self.og_category(key, card["title"], cat["name_ko"], card["top1"], card["top1_move"], card["top1_note"])
             paths.append(f"c/{key}/")
@@ -584,6 +765,7 @@ class Site:
                 "cat_genrank_url": derive.genrank_category_url(cat["key"]),
                 "cat_edition_url": derive.genrank_category_url(cat["key"], self.edition),
                 "other_questions": other,
+                "flip_url": f"{root}?q={qslug(slug)}",
             }
         )
         self.render("question.html", f"q/{slug}/index.html", ctx)
@@ -666,6 +848,7 @@ class Site:
         ctx.update(
             insights_note_entries=insights["consensus"]["entries"],
             insights_note_questions=insights["questions"]["total"],
+            flip=self.flip_context("../"),
         )
         self.render("about.html", "about/index.html", ctx)
         self.og_simple("og/about.png", "랭크 루틴", "GenRank.com API v2로 만드는 주간 루틴", "소개")
@@ -673,7 +856,7 @@ class Site:
         ctx404 = self.base_ctx(
             "404.html",
             title="404 — 페이지를 찾을 수 없습니다 | 랭크 루틴",
-            description="찾으시는 페이지가 없습니다. 오늘의 루틴에서 이번 주 7일을 시작해 보세요.",
+            description="찾으시는 페이지가 없습니다. 오늘의 질문 카드에서 이번 주 1위가 뒤집히는 걸 보세요.",
             og="og/home.png",
             page_kind="404",
             root_override="/rank-routine/",
@@ -803,8 +986,9 @@ class Site:
         img.save(p, "PNG", optimize=True)
 
     def og_home(self) -> None:
-        self.og_base("og/home.png", eyebrow="이번 주 작은 선택 일곱 개",
-                     title="AI 6곳이 뽑은 순위로\n미리 정해 두세요", subtitle="커피·점심·볼거리, 일요일부터 토요일까지 하나씩 · 랭크 루틴")
+        self.og_base("og/home.png", eyebrow="질문 한 줄 바꿈으로",
+                     title="AI 6곳의 1위가\n뒤집힙니다",
+                     subtitle=f"질문 {self.flip['total']}개 중 {self.flip['top1_absent']}개에서 공식 1위는 1순위 0표 · 랭크 루틴")
 
     def og_simple(self, rel: str, title: str, subtitle: str, eyebrow: str) -> None:
         self.og_base(rel, eyebrow=eyebrow, title=title, subtitle=subtitle)
@@ -850,7 +1034,7 @@ class Site:
         paths.append(self.build_insights_page())
         self.build_static_pages()
         paths.append("about/")
-        self.build_routine_ics()
+        self.build_flip_week_ics()
         self.build_sitemap(paths)
 
         html_count = sum(1 for _ in self.docs.rglob("*.html"))

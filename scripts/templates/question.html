@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">오늘의 루틴</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">루틴 종류</a><span aria-hidden="true"> / </span><a href="{{ q.cat_path }}">{{ q.cat_name }}</a><span aria-hidden="true"> / </span><span>질문</span></nav>
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">질문 뒤집기</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><a href="{{ q.cat_path }}">{{ q.cat_name }}</a><span aria-hidden="true"> / </span><span>질문</span></nav>
 
   <section class="page-head">
     <p class="kicker">GenRank.com 질문 · {{ q.slot_title }}</p>
     <h1 class="page-title">“{{ q.text }}”</h1>
     <p class="lede">GenRank.com이 AI 6곳에 매주 던지는 질문입니다. 아래는 최근 4주({{ q.from_week }} ~ {{ q.to_week }}) 답변에서 이 이름이 몇 번, 몇 곳의 답변에 나왔는지 센 것입니다.</p>
     <div class="cta-row">
+      <a class="btn" href="{{ q.flip_url }}">질문 뒤집기 카드로 보기</a>
       <a class="btn btn-ghost" href="{{ q.genrank_url }}" rel="noopener">GenRank.com에서 이 질문 보기</a>
       <a class="btn btn-ghost" href="{{ q.cat_path }}">{{ q.cat_name }} 순위 1~10 보기</a>
     </div>

@@ -1,0 +1,116 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Rank Routine//Rank Routine 2.0//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:랭크 루틴 2026-53 주차 · 매일 질문 한 장
+X-WR-TIMEZONE:Asia/Seoul
+BEGIN:VEVENT
+UID:flip-2026-12-27@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20261227
+DTEND;VALUE=DATE:20261228
+SUMMARY:질문 뒤집기: 편의점 크림빵 중에 제일 맛있는 거 
+ 뭐야?
+DESCRIPTION:오늘의 질문: 편의점 크림빵 중에 제일 맛있는 
+ 거 뭐야?\nAI 6곳 중 3곳이 1순위로 꼽은 이름: CU 연세우유
+  크림빵 시리즈\nGenRank.com 이번 주 1위: 성심당 (0곳이 1순
+ 위로 꼽음)\nGenRank.com 2026-12-27 주차 · 출처: GenRank.com\nhttp
+ s://www.genrank.com/ko-kr/q/convenience-store-cream-buns
+URL:https://www.genrank.com/ko-kr/q/convenience-store-cream-buns
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:flip-2026-12-28@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20261228
+DTEND;VALUE=DATE:20261229
+SUMMARY:질문 뒤집기: 감자칩 맛있는 거 추천해 줘
+DESCRIPTION:오늘의 질문: 감자칩 맛있는 거 추천해 줘\nAI 6
+ 곳 중 3곳이 1순위로 꼽은 이름: Orion Pocachip Original\nGenRank
+ .com 이번 주 1위: 빈츠 (0곳이 1순위로 꼽음)\nGenRank.com 2026
+ -12-27 주차 · 출처: GenRank.com\nhttps://www.genrank.com/ko-kr/q/food
+ -snacks-best-general-3
+URL:https://www.genrank.com/ko-kr/q/food-snacks-best-general-3
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:flip-2026-12-29@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20261229
+DTEND;VALUE=DATE:20261230
+SUMMARY:질문 뒤집기: 흑맥주 맛있는 거 추천해 줘
+DESCRIPTION:오늘의 질문: 흑맥주 맛있는 거 추천해 줘\nAI 6
+ 곳 중 4곳이 1순위로 꼽은 이름: Guinness Draught\nGenRank.com 
+ 이번 주 1위: 아사히 슈퍼 드라이 (0곳이 1순위로 꼽음)\nG
+ enRank.com 2026-12-27 주차 · 출처: GenRank.com\nhttps://www.genrank.c
+ om/ko-kr/q/food-beer-best-dark-beer
+URL:https://www.genrank.com/ko-kr/q/food-beer-best-dark-beer
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:flip-2026-12-30@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20261230
+DTEND;VALUE=DATE:20261231
+SUMMARY:질문 뒤집기: 밀맥주 맛있는 거 추천해 줘
+DESCRIPTION:오늘의 질문: 밀맥주 맛있는 거 추천해 줘\nAI 5
+ 곳 중 4곳이 1순위로 꼽은 이름: 파울라너 바이스비어\nGe
+ nRank.com 이번 주 1위: 아사히 슈퍼 드라이 (0곳이 1순위로 
+ 꼽음)\nGenRank.com 2026-12-27 주차 · 출처: GenRank.com\nhttps://www
+ .genrank.com/ko-kr/q/food-beer-best-wheat-beer
+URL:https://www.genrank.com/ko-kr/q/food-beer-best-wheat-beer
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:flip-2026-12-31@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20261231
+DTEND;VALUE=DATE:20270101
+SUMMARY:질문 뒤집기: 편의점 도시락 맛있는 거 추천해 줘
+DESCRIPTION:오늘의 질문: 편의점 도시락 맛있는 거 추천해 
+ 줘\nAI 5곳 중 5곳이 1순위로 꼽은 이름: GS25\nGenRank.com 이
+ 번 주 1위: 농심 신라면 (0곳이 1순위로 꼽음)\nGenRank.com 20
+ 26-12-27 주차 · 출처: GenRank.com\nhttps://www.genrank.com/ko-kr/q/fo
+ od-instant-best-convenience-store-food
+URL:https://www.genrank.com/ko-kr/q/food-instant-best-convenience-store-foo
+ d
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:flip-2027-01-01@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20270101
+DTEND;VALUE=DATE:20270102
+SUMMARY:질문 뒤집기: 요즘 제일 인기 많은 매운 라면 추천
+ 해 줘
+DESCRIPTION:오늘의 질문: 요즘 제일 인기 많은 매운 라면 추
+ 천해 줘\nAI 6곳 중 3곳이 1순위로 꼽은 이름: 불닭볶음면\
+ nGenRank.com 이번 주 1위: 농심 신라면 (0곳이 1순위로 꼽음)
+ \nGenRank.com 2026-12-27 주차 · 출처: GenRank.com\nhttps://www.genran
+ k.com/ko-kr/q/food-instant-best-spicy-ramen
+URL:https://www.genrank.com/ko-kr/q/food-instant-best-spicy-ramen
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:flip-2027-01-02@rank-routine
+DTSTAMP:20270101T172842Z
+DTSTART;VALUE=DATE:20270102
+DTEND;VALUE=DATE:20270103
+SUMMARY:질문 뒤집기: 맛있는 티 브랜드 추천해 줘
+DESCRIPTION:오늘의 질문: 맛있는 티 브랜드 추천해 줘\nAI 5
+ 곳 중 3곳이 1순위로 꼽은 이름: Twinings\nGenRank.com 이번 주
+  1위: Osulloc (1곳이 1순위로 꼽음)\nGenRank.com 2026-12-27 주차 
+ · 출처: GenRank.com\nhttps://www.genrank.com/ko-kr/q/food-tea-best-gene
+ ral
+URL:https://www.genrank.com/ko-kr/q/food-tea-best-general
+CATEGORIES:랭크 루틴 · 질문 뒤집기
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR

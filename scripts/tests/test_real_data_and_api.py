@@ -1,4 +1,4 @@
-"""추가 테스트 — genrank_api.py(API 호출·오류·캐시·스냅샷), 데이터 발견 계산, .ics, 링크·화면 검증."""
+"""추가 테스트 — genrank_api.py(API 호출·오류·캐시·스냅샷), 데이터 발견 계산, .ics, 링크·화면 상태 검증."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from genrank_api import (  # noqa: E402
 DOCS = ROOT / "docs"
 SNAPSHOT = json.loads((ROOT / "data" / "snapshot.json").read_text(encoding="utf-8"))
 CATS = SNAPSHOT["categories"]
+FLIP = derive.question_flips(CATS)
 
 
 def read(rel: str) -> str:
@@ -92,6 +93,8 @@ def test_genrank_api_is_at_repo_root_and_fetch_data_imports_it():
     # 호출 코드를 두 곳에 중복하지 않는다 (단일 소스)
     assert "requests.Session" not in fetch_src and "Authorization" not in fetch_src
     assert "genrank_api.py" in fetch_src
+    audit_src = (ROOT / "scripts" / "fetch_site_audit.py").read_text(encoding="utf-8")
+    assert "fetch_data.make_client" in audit_src and "requests." not in audit_src
 
 
 def test_client_requires_key(monkeypatch):
@@ -241,6 +244,33 @@ def test_fetch_data_make_client_uses_root_client(monkeypatch):
     assert client.cache_dir == config.DATA_DIR / "raw"
 
 
+def test_site_audit_compact_site_reads_entity_site_fields():
+    import fetch_site_audit
+
+    entity = {"website": "example.com", "site": {
+        "host": "example.com", "cited_answers": 3,
+        "reading": {"read_at": "2026-12-21T00:00:00Z", "status": 200, "https": True, "robots": "found",
+                    "crawlers": {"gptbot": "open", "claudebot": "closed", "google-extended": "partial"},
+                    "sitemap": True, "llms_txt": False},
+        "links": {"linking_domains": 12},
+    }}
+    s = fetch_site_audit.compact_site(entity)
+    assert s["host"] == "example.com" and s["closed"] == ["claudebot"] and s["partial"] == ["google-extended"]
+    assert s["open"] == ["gptbot"] and s["linking_domains"] == 12 and s["llms_txt"] is False
+    assert fetch_site_audit.compact_site({"site": None}) is None
+
+
+def test_week_update_detects_new_week():
+    import weekly_update
+    from datetime import datetime, timezone
+
+    old = {"week_start": "2026-12-27"}
+    # 2027-01-03 00:00 KST = 2027-01-02 15:00 UTC → 새 주차
+    assert weekly_update.needs_update(old, datetime(2027, 1, 2, 15, 0, tzinfo=timezone.utc)) is True
+    # 2027-01-02 23:59 KST = 2027-01-02 14:59 UTC → 아직 같은 주차
+    assert weekly_update.needs_update(old, datetime(2027, 1, 2, 14, 59, tzinfo=timezone.utc)) is False
+
+
 # ── 데이터 발견 계산 ─────────────────────────────────────────────────
 def test_consensus_overview_matches_snapshot():
     ov = derive.consensus_overview(CATS)
@@ -359,17 +389,18 @@ def test_build_ics_handles_empty_events():
     assert "X-WR-CALNAME:빈 달력" in ics
 
 
-def test_static_routine_ics_is_valid_and_built_in_docs():
-    raw = (DOCS / "routine.ics").read_bytes()
+def test_static_flip_week_ics_is_valid_and_built_in_docs():
+    raw = (DOCS / "flip-week.ics").read_bytes()
     assert b"\r\n" in raw and not raw.startswith(b"\xef\xbb\xbf")
     text = raw.decode("utf-8")
     assert text.startswith("BEGIN:VCALENDAR\r\n") and text.endswith("END:VCALENDAR\r\n")
-    assert text.count("BEGIN:VEVENT") == 21  # 기본 3칸 × 7일
-    assert text.count("DTSTART;VALUE=DATE:20261227") == 3
-    assert text.count("DTSTART;VALUE=DATE:20270102") == 3
+    assert text.count("BEGIN:VEVENT") == 7  # 이번 주 7일 × 하루 한 장
+    assert text.count("DTSTART;VALUE=DATE:20261227") == 1
+    assert text.count("DTSTART;VALUE=DATE:20270102") == 1
     assert "출처: GenRank.com" in text
-    assert "SUMMARY:커피: 스타벅스 (1위)" in text
-    assert "https://www.genrank.com/ko-kr/e/" in text
+    assert "GenRank.com 이번 주 1위:" in text
+    assert "질문 뒤집기: " in text
+    assert "https://www.genrank.com/ko-kr/q/" in text
     for line in raw.split(b"\r\n"):
         assert len(line) <= 75
 
@@ -402,13 +433,12 @@ def test_all_genrank_links_use_verified_patterns_only():
 
 def test_home_links_every_data_block_to_genrank_source():
     html = read("index.html")
-    # 오늘의 카드 원문(브랜드) + 카테고리 + 에디션 + 질문/인사이트 원문
-    assert "https://www.genrank.com/ko-kr/e/" in html
+    # 카드의 공식 1위·질문·에디션, 48장 표의 AI 1순위·공식 1위·질문
+    assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/e/', html)) >= 90
+    assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/q/', html)) >= 48
     assert "https://www.genrank.com/ko-kr/c/products-food-coffee" in html
     assert "https://www.genrank.com/ko-kr/w/2026-53/c/products-food-coffee" in html
-    assert "https://www.genrank.com/ko-kr/q/" in html
-    assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/e/', html)) >= 30
-    assert "GenRank.com 원문 보기" in html
+    assert "GenRank.com 질문 원문" in html
     assert "GenRank ↗" in html
 
 
@@ -416,7 +446,7 @@ def test_category_brand_question_pages_link_genrank_pages():
     cat_html = read("c/products-food-coffee/index.html")
     assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/e/', cat_html)) >= 10
     assert 'href="https://www.genrank.com/ko-kr/w/2026-53/c/products-food-coffee"' in cat_html
-    assert 'href="https://www.genrank.com/ko-kr/q/food-coffee-best-capsule-coffee"' in cat_html
+    assert 'href="https://www.genrank.com/ko-kr/q/' in cat_html
     brand = read("b/스타벅스/index.html")
     assert 'href="https://www.genrank.com/ko-kr/e/%EC%8A%A4%ED%83%80%EB%B2%85%EC%8A%A4"' in brand
     assert 'href="https://www.genrank.com/ko-kr/c/products-food-coffee"' in brand
@@ -427,59 +457,69 @@ def test_category_brand_question_pages_link_genrank_pages():
     assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/e/', q)) >= 1
 
 
-def test_home_shows_discoveries_with_real_numbers():
+def test_home_shows_new_question_flip_findings_with_real_numbers():
     html = read("index.html")
-    cons = derive.consensus_overview(CATS)
-    assert "순위표 뒤에 숨은 발견" in html
-    assert f"{cons['entries']}곳 중 {cons['unanimous']}곳은 만장일치, {cons['divided']}곳은 의견 갈림" in html
-    assert f"{cons['unanimous_pct']}%" in html and f"{cons['avg_pct']}%" in html
-    gaps = derive.top2_gaps(CATS)
-    assert gaps["tightest_one"]["gap_text"] == "0.04점" and "0.04점 차" in html
-    assert gaps["widest_one"]["gap_text"] == "157.1점" and "157.1점 차" in html
-    streak = derive.streak_board(CATS)
-    assert f"{streak['max_streak']}주 연속 1위인 카테고리가 {streak['at_max']}곳" in html
-    assert "이번 주 급상승" in html and "장기 집권" in html
-    assert "질문 하나를 AI 6곳에 물으면" in html
+    assert "질문이 1위를 뒤집" in html or "공식 1위는 AI 6곳의 1순위 0표" in html
+    assert f"질문 {FLIP['total']}개 중 {FLIP['top1_absent']}개" in html
+    assert f"{FLIP['top1_absent_pct']}%" in html
+    assert "천만 관객 넘은 한국 영화 뭐 있어?" in html and "명량" in html
+    assert "역대 최고의 클래식 작곡가는" in html and "바흐" in html
+    assert "한국에서 인기 많은 팝 가수 누구야?" in html and "방탄소년단" in html
+    assert "뒤집힘" in html and "질문 카드로 뒤집기" in html
     # 인사이트 페이지
     ins = read("insights/index.html")
+    assert "질문이 1위를 뒤집는다" in ins
+    assert f"질문 {FLIP['total']}개 중 {FLIP['top1_absent']}개" in ins
     for phrase in ["AI 6곳 만장일치 vs 의견 갈림", "이번 주 급상승", "장기 집권 — 연속 1위", "1·2위 초박빙 vs 독주", "질문 하나를 AI 6곳에 물으면"]:
         assert phrase in ins
     assert "https://www.genrank.com/ko-kr/w/2026-53/c/products-food-coffee" in ins
     assert "https://www.genrank.com/ko-kr/q/" in ins
     assert 'rel="canonical" href="https://kimchikingdom.github.io/rank-routine/insights/"' in ins
     assert "og:image" in ins and "noindex" not in ins.lower()
+    # 보조 발견 숫자도 남아 있다
+    cons = derive.consensus_overview(CATS)
+    assert f"{cons['entries']}곳" in ins and f"{cons['unanimous']}곳 · {cons['unanimous_pct']}%" in ins
+    assert f"{cons['divided']}곳 · {cons['divided_pct']}%" in ins
+    gaps = derive.top2_gaps(CATS)
+    assert gaps["tightest_one"]["gap_text"] == "0.04점" and "+0.04점" not in ins
+    assert "0.04점" in ins and "157.1점" in ins
+    streak = derive.streak_board(CATS)
+    assert f"{streak['max_streak']}주 연속 1위" in ins
 
 
-def test_home_has_four_clear_actions_per_today_card():
-    html = read("index.html")
-    today = html.split('id="today-list"', 1)[1].split("</ol>", 1)[0]
-    assert today.count("해냈어요<br>도장") == 3
-    assert today.count(">다른 순위로 바꾸기</button>") == 3
-    assert today.count(">캘린더(.ics) 추가</button>") == 3
-    assert today.count(">GenRank.com 원문 보기</a>") == 3
-    assert 'href="routine.ics"' in html and 'data-action="ics-week"' in html
-    assert 'id="heatmap"' in html and 'id="streak-current"' in html
-    assert 'id="notice-area"' in html
-
-
-def test_frontend_handles_ics_streak_and_errors():
+def test_frontend_handles_flip_pick_ics_and_all_error_states():
     js = read("assets/app.js")
-    for needle in ["BEGIN:VCALENDAR", "buildIcs", "downloadIcs", "ics-today", "ics-week", "hm-cell hm-l",
-                   "연속 달성", "알아볼 수 없어", "연결되어 있지 않아요", "불러오지 못했어요",
-                   "다른 순위로 바꾸기", "캘린더(.ics) 추가", "GenRank.com 원문 보기"]:
+    for needle in [
+        "BEGIN:VCALENDAR", "buildIcs", "downloadIcs", "ics-pick", "copy-question",
+        "flipTo", "nextCardInTopic", "firstStriking", "dateOrdinal", "prefers-reduced-motion",
+        # 상태: 느린 응답 · 오류 · 빈 결과 · 오프라인 · 모르는 주소 값 · 새 주차
+        "응답이 느립니다", "다시 시도", "불러오지 못했어요", "빈 결과", "잘못된 형식",
+        "연결되어 있지 않아요", "알아볼 수 없어", "새 주차", "아직 이 사이트에 반영되지 않았습니다",
+        "data/week.json", "cache: \"no-store\"", "AbortController", "FETCH_TIMEOUT_MS = 6000",
+        "SLOW_AFTER_MS = 1200", "retry-fetch", "다음 새 순위", "질문 바꿔 뒤집기", "이번 주 내 1위 정하기",
+        "localStorage", "rank-routine:v2",
+    ]:
         assert needle in js, needle
     assert js.count("BEGIN:VEVENT") == 1
     css = read("assets/style.css")
-    assert ".notice-warn" in css and ".hm-l3" in css and ".action-row" in css
-    assert "@media (max-width: 680px)" in css
+    for needle in [".notice-slow", ".notice-warn", ".state-panel", ".flip-card", ".tally-bar",
+                   ".is-flipping-out", "rotateY", "perspective", "@media (min-width: 760px)",
+                   "@media (prefers-reduced-motion: reduce)", "@media (max-width: 380px)",
+                   "--paper:", "--accent:", "--pine:"]:
+        assert needle in css, needle
+    assert "border-left: 4px" not in css  # 왼쪽 색 띠 카드 없음
+    assert "linear-gradient" not in css and "radial-gradient" not in css
 
 
-def test_about_page_documents_genrank_api_module_and_endpoints():
+def test_about_page_documents_api_module_endpoints_and_states():
     about = read("about/index.html")
     assert "genrank_api.py" in about
     assert "https://github.com/kimchikingdom/rank-routine/blob/main/genrank_api.py" in about
     assert "/categories/{key}/rankings" in about and "/categories/{key}/matrix" in about
     assert "지수 백오프" in about and "401/403" in about and "빈 응답" in about
+    for phrase in ["빈 결과·느린 응답·오류를 화면에서 알립니다", "느린 응답", "다시 시도", "빈 결과", "오프라인"]:
+        assert phrase in about
+    assert "금요일 밤 11시" in about
 
 
 # ── README · 스크린샷 · 금지 이름 ─────────────────────────────────────
@@ -487,12 +527,19 @@ def test_readme_top_has_genrank_api_link_endpoints_and_screenshots():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     head = "\n".join(readme.splitlines()[:14])
     assert "genrank_api.py" in head
-    assert "genrank_api.py" in readme and ("https://github.com/kimchikingdom/rank-routine/blob/main/genrank_api.py" in head or "genrank_api.py" in head)
+    assert "https://github.com/kimchikingdom/rank-routine/blob/main/genrank_api.py" in head
     for endpoint in ["/categories/", "/history", "/matrix", "/questions", "/models"]:
         assert endpoint in head, endpoint
-    assert "screenshots/" in readme
-    for name in ["home-mobile-390x844.png", "home-desktop-1280x720.png"]:
+    assert "screenshots/" in head
+    for name in ["home-mobile-390x844.png", "home-desktop-1280x720.png",
+                 "category-mobile-390x844.png", "category-desktop-1280x720.png",
+                 "insights-desktop-1280x720.png", "insights-mobile-390x844.png"]:
         assert name in readme
+    # README 상단 가까이에 실행 방법과 화면 안정성 절이 있다
+    assert "## 실행 방법" in readme and "실행 방법(요약)" in head
+    assert "## 화면 안정성" in readme
+    assert "## 데이터에서 찾은 의외의 사실" in readme
+    assert "linear-gradient" in readme  # 쓰지 않은 것을 문서에 명시
     low = readme.lower()
     for banned in ["claude", "anthropic", "gemini", "pickle"]:
         assert banned not in low, banned
@@ -503,6 +550,7 @@ def test_screenshots_exist_and_are_png():
     assert shots.is_dir()
     names = {p.name for p in shots.glob("*.png")}
     for required in ["home-mobile-390x844.png", "home-desktop-1280x720.png",
+                     "flip-mobile-390x844.png",
                      "category-mobile-390x844.png", "category-desktop-1280x720.png",
                      "insights-desktop-1280x720.png", "insights-mobile-390x844.png"]:
         assert required in names, required

@@ -1,38 +1,51 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">오늘의 루틴</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">루틴 종류</a><span aria-hidden="true"> / </span><span>{{ card.title }}</span></nav>
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">질문 뒤집기</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><span>{{ card.cat_name }}</span></nav>
 
   <section class="page-head cat-head">
-    <p class="kicker">{{ card.title }} · GenRank.com {{ card.cat_name }}</p>
+    <p class="kicker">{{ card.cat_name }} · GenRank.com {{ week.edition }} 주차</p>
     <h1 class="page-title">{{ card.cat_name }}</h1>
-    <p class="lede">{{ card.tagline }} 이번 주 1위는 <a href="{{ card.top1_path }}">{{ card.top1 }}</a>, {{ card.top1_note }}. GenRank.com {{ card.week_start }} 주차 순위 1~10위입니다.</p>
+    <p class="lede">GenRank.com {{ card.cat_name }} {{ card.week_start }} 주차 순위 1~10위입니다. 이번 주 1위는 <a href="{{ card.top1_path }}">{{ card.top1 }}</a>, {{ card.top1_note }}. 이 주제의 실제 질문 {{ flip_cards|length }}개 중 {{ flip_absent }}개에서 공식 1위 <strong>{{ card.top1 }}</strong>는 AI 6곳의 1순위 0표였습니다.</p>
     <div class="cta-row">
-      <button class="btn" type="button" data-action="add-slot" data-slot="{{ card.id }}" data-root="{{ root }}">이 슬롯을 내 루틴에 넣기</button>
+      <a class="btn" href="{{ root }}?c={{ card.category }}">이 주제로 질문 카드 뒤집기</a>
       <a class="btn btn-ghost" href="{{ card.genrank_url }}" rel="noopener">GenRank.com에서 {{ card.cat_name }} 순위 보기</a>
     </div>
-    <p class="fine" id="slot-add-status" aria-live="polite"></p>
   </section>
 
-  <section aria-labelledby="rot-heading">
+  <section aria-labelledby="flip-heading">
     <header class="sec-head">
       <div>
-        <h2 id="rot-heading">이번 주 7일 로테이션</h2>
-        <p class="sec-sub">일요일이 1위, 월요일이 2위 … 토요일이 7위입니다. 하루에 하나씩, 순서대로.</p>
+        <h2 id="flip-heading">질문 뒤집기 — 이 주제의 질문 {{ flip_cards|length }}개</h2>
+        <p class="sec-sub">GenRank.com이 AI 6곳에 실제로 묻는 질문마다, 모델별 <strong>1순위 추천</strong>(model_picks[].picks[0])을 세어 공식 1위와 나란히 놓았습니다.</p>
       </div>
     </header>
-    <ol class="rotation">
-      {% for d in card.rotation %}
-      <li class="rot-row{% if d.is_today %} is-today{% endif %}">
-        <p class="rot-day"><span class="rot-day-name">{{ d.day_label }}</span><span class="rot-day-date">{{ d.md }}</span></p>
-        <p class="rot-rank"><span class="rank-num">{{ d.rank }}</span></p>
-        <p class="rot-body">
-          <a class="rot-name" href="{{ d.path }}">{{ d.name }}</a>
-          <span class="rot-meta"><span class="move move-{{ d.move.kind }}">{{ d.move.text }}</span>{% if d.consFull %} · {{ d.consFull }}{% endif %} · <a class="src-mini" href="{{ d.genrank_url }}" rel="noopener" aria-label="{{ d.name }} GenRank.com 원문">GenRank ↗</a></span>
+    <div class="proof-grid proof-grid-1">
+      {% for c in flip_cards %}
+      <article class="proof-card flip-mini{% if c.majority_other %} is-flip{% endif %}">
+        <p class="insight-kicker">{{ c.short }} · 질문 카드 {{ c.no }} / {{ flip_total }}</p>
+        <h3 class="proof-title"><a href="{{ c.q_path }}">“{{ c.text }}”</a></h3>
+        <ol class="tally" aria-label="AI {{ c.answered }}곳의 1순위 추천">
+          {% for t in c.tally[:3] %}
+          <li class="tally-row{% if t.is_top1 %} is-top1{% endif %}">
+            <span class="tally-name">{% if t.path %}<a href="{{ t.path }}">{{ t.name }}</a>{% elif t.genrank_url %}<a href="{{ t.genrank_url }}" rel="noopener">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}</span>
+            <span class="tally-bar" aria-hidden="true"><i style="width: {{ t.pct }}%"></i></span>
+            <span class="tally-votes">{{ t.votes }}곳</span>
+          </li>
+          {% endfor %}
+        </ol>
+        <p class="card-clash">
+          {% if c.top1_absent %}
+          GenRank.com 1위 <strong>{{ c.top1.name }}</strong>는 AI {{ c.answered }}곳 중 <strong>0곳</strong>의 1순위에도 없었습니다.
+          {% else %}
+          GenRank.com 1위 <strong>{{ c.top1.name }}</strong>를 1순위로 꼽은 AI는 {{ c.answered }}곳 중 <strong>{{ c.top1_votes }}곳</strong>입니다.
+          {% endif %}
+          {% if c.missing %} <span class="fine">(6곳 중 {{ c.answered }}곳 응답)</span>{% endif %}
         </p>
-      </li>
+        <p class="proof-src"><a href="{{ c.flip_url }}">홈에서 이 질문 카드로 뒤집기 →</a> · <a href="{{ c.q_path }}">질문 페이지</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a></p>
+      </article>
       {% endfor %}
-    </ol>
+    </div>
   </section>
 
   <section aria-labelledby="rank-heading">
@@ -58,6 +71,7 @@
         <span class="rank-side">
           <span class="move move-{{ r.move.kind }}">{{ r.move.text }}</span>
           {% if r.consFull %}<span class="cons">{{ r.consFull }}</span>{% endif %}
+          <span class="rank-score mono">{{ '%.1f'|format(r.score) }}점</span>
           <a class="src-mini" href="{{ r.genrank_url }}" rel="noopener" aria-label="{{ r.name }} GenRank.com 원문">GenRank ↗</a>
         </span>
       </li>
@@ -128,8 +142,8 @@
     </dl>
   </section>
 
-  <nav class="siblings" aria-label="다른 루틴 종류">
-    <h2>다른 루틴 종류</h2>
+  <nav class="siblings" aria-label="다른 주제">
+    <h2>다른 주제 16가지</h2>
     <ul>
       {% for s in siblings %}
       <li><a href="{{ s.path }}">{{ s.title }}</a> <span class="fine">{{ s.top1 }}</span></li>
@@ -137,6 +151,4 @@
     </ul>
   </nav>
 </div>
-<script type="application/json" id="rr-slot">{{ card.id_json|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ root }}assets/app.js" defer></script>{% endblock %}
