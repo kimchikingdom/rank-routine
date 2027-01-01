@@ -236,4 +236,4 @@
 </div>
 <script type="application/json" id="rr-data">{{ rr_data|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ root }}assets/app.js" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ root }}assets/app.js?v={{ asset_v }}" defer></script>{% endblock %}

@@ -277,7 +277,7 @@ def test_category_pages_exist_with_meta_and_question_flip():
         assert "출처" in html and "GenRank.com" in html
         assert "질문 뒤집기" in html and "이번 주 7일 로테이션" not in html
         assert html.count("flip-mini") == 3
-        assert 'href="../../assets/style.css"' in html
+        assert 'href="../../assets/style.css?v=' in html
         assert f"https://www.genrank.com/ko-kr/c/{key}" in html
         assert 'property="og:image" content="https://kimchikingdom.github.io/rank-routine/og/c/' in html
         for r in cat["rankings"]:

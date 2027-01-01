@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import shutil
@@ -85,6 +86,13 @@ class Site:
             lstrip_blocks=True,
         )
         self.env.globals["root_of"] = lambda path: self.root_for(path)
+        # CSS·JS 주소에 내용 해시를 붙여 새 빌드가 브라우저 캐시에 막히지 않게 한다
+        h = hashlib.sha1()
+        for name in ("style.css", "app.js"):
+            fp = ASSET_SRC / name
+            if fp.exists():
+                h.update(fp.read_bytes())
+        self.asset_v = h.hexdigest()[:10]
 
     # ── 경로·공통 컨텍스트 ──────────────────────────────────────────────
     @staticmethod
@@ -114,6 +122,7 @@ class Site:
             "canonical": canonical,
             "og_image": config.SITE_BASE + "/" + og,
             "repo": config.REPO_URL,
+            "asset_v": self.asset_v,
             "site": config,
             "week": {
                 "start": self.week_start,
