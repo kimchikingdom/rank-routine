@@ -3,23 +3,24 @@
 <div class="wrap">
   <section class="page-head">
     <p class="kicker">소개</p>
-    <h1 class="page-title">질문 하나 바꿨을 뿐인데, 1위가 뒤집힙니다</h1>
-    <p class="lede">랭크 루틴은 GenRank.com이 AI 6곳에 실제로 묻는 질문을 한 장씩 뒤집어 보며, 그 주제의 공식 1위와 AI가 1순위로 꼽은 이름이 얼마나 다른지 보여 주는 1분 카드입니다. 질문 {{ flip.total }}개 중 {{ flip.top1_absent }}개({{ flip.top1_absent_pct }}%)에서 이번 주 공식 1위는 AI 6곳 어느 곳의 1순위도 아니었습니다.</p>
+    <h1 class="page-title">AI 6곳의 속을 먼저 찍는 5라운드 게임</h1>
+    <p class="lede">랭크 루틴은 GenRank.com이 AI 6곳에 실제로 묻는 질문 {{ flip.total }}개 중 5개를 골라, 내가 먼저 “AI가 1순위로 꼽았을 이름”을 찍는 블라인드 예측 게임입니다. 선택하면 그 자리에서 AI 6곳의 실제 1순위 분포와 GenRank.com 공식 1위가 공개되고, 5라운드 뒤에는 나와 가장 닮은 AI 모델·가장 다른 AI 모델, 편향 진단, 결과 카드 PNG가 나옵니다. 질문 {{ flip.total }}개 중 {{ flip.top1_absent }}개({{ flip.top1_absent_pct }}%)에서 공식 1위는 AI 6곳 어느 곳의 1순위도 아니었습니다.</p>
   </section>
 
   <section>
     <h2>누가, 언제, 왜 여나요</h2>
-    <p><strong>쓰는 사람</strong> — 주말마다 뭘 먹거나 볼지 AI에게 물어보지만 늘 뻔한 1위만 돌아와 지친 사람. <strong>여는 순간</strong> — 금요일 밤 11시, “주말에 뭐 보지”를 검색하기 직전이나 장 보기 전 10초. 이때 질문 카드를 한 장 뒤집으면, “GenRank 1위는 OO인데, 이 질문에 AI 6곳 중 N곳은 △△를 1순위로 꼽았다”는 사실과 함께 이번 주 내 1위를 하나 정할 수 있습니다. 정한 카드는 브라우저에 남고, 토요일 알림(.ics)이나 친구에게 보낼 질문 링크로 이어집니다.</p>
+    <p><strong>쓰는 사람</strong> — 주말마다 뭘 먹거나 볼지 AI에게 물어보지만 늘 뻔한 1위만 돌아와 지친 사람. <strong>여는 순간</strong> — 금요일 밤 11시, “주말에 뭐 보지”를 검색하기 직전이나 장 보기 전 30초. 첫 화면에는 설명 없이 바로 1라운드 질문과 선택지가 떠 있고, 한 번 탭하면 AI 6곳의 실제 1순위와 공식 1위가 공개됩니다. 5라운드가 끝나면 결과 카드 PNG, 친구에게 보낼 도전장 링크(<code>?r=</code>), 다음 주 새 문제 알림(.ics)으로 이어집니다.</p>
   </section>
 
   <section>
     <h2>어떻게 동작하나요</h2>
     <ol class="how-list">
-      <li><strong>오늘의 카드 한 장</strong> — GenRank.com API 응답에서 모은 질문 {{ flip.total }}장(16개 주제 × 3개) 중 오늘 날짜에 해당하는 한 장을 보여 줍니다. 매일 00:00(KST)에 다음 카드로 바뀝니다.</li>
-      <li><strong>질문 바꿔 뒤집기</strong> — 버튼을 누르면 같은 주제의 다음 질문으로 카드가 뒤집힙니다. 질문이 바뀌면 AI 6곳의 1순위와 공식 1위의 득표가 달라지는 것을 바로 볼 수 있습니다.</li>
-      <li><strong>이번 주 내 1위 정하기</strong> — 카드에서 이름을 누르면 내 카드가 저장됩니다. “AI 6곳 중 N곳이 같은 선택”과 “공식 1위 유지/뒤집기”를 함께 적고, <code>.ics</code> 파일로 토요일 알림을 만들거나 질문 링크를 복사해 친구에게 보냅니다.</li>
-      <li><strong>질문 링크</strong> — 주소에 <code>?q=질문-slug</code>가 붙은 링크는 그 질문 카드를 바로 엽니다. <code>?c=카테고리-key</code>는 그 주제의 첫 질문으로 엽니다.</li>
-      <li><strong>이번 주 질문 7장 .ics</strong> — 이번 주 7일 동안 하루 한 장씩 질문 카드를 캘린더에 넣을 수 있도록 <a href="{{ root }}flip-week.ics">정적 .ics 파일</a>을 함께 제공합니다.</li>
+      <li><strong>5라운드 블라인드 예측</strong> — 질문 {{ flip.total }}개(16개 주제 × 3개) 중 AI 1순위가 3곳 이상으로 뚜렷한 질문에서 서로 다른 주제 5개를 고릅니다. 하루마다 같은 seed(YYYYMMDD)면 같은 5문제·같은 선택지 순서가 나오고, 선택지 순서는 seed 해시로 돌려 정답 위치 편향을 없앴습니다.</li>
+      <li><strong>선택 즉시 공개</strong> — 선택하면 AI 6곳의 1순위 표를 이름별 막대와 모델별 칩(각 AI가 누구를 1순위로 꼽았는지)으로 보여 주고, 같은 라운드의 GenRank.com 공식 1위를 나란히 적습니다. “정작 GenRank.com 1위는 AI 6곳 중 0곳의 1순위에도 없었다” 같은 사실이 그 자리에서 터집니다. 효과음(끄기 가능)과 진동이 있고, <code>prefers-reduced-motion</code>에서는 움직임을 줄입니다.</li>
+      <li><strong>결과 진단</strong> — 5라운드가 끝나면 라운드별로 내 선택과 각 AI 모델의 1순위가 같은 횟수를 세어 <strong>나와 가장 닮은 AI 모델</strong>과 <strong>가장 다른 AI 모델</strong>을 보여 줍니다. 공식 1위 선택 횟수, AI 다수 적중 횟수, AI·공식 1위가 갈린 라운드의 적중 횟수로 편향도 진단합니다. 모든 숫자는 방금 플레이한 선택과 GenRank.com 스냅샷에서만 계산합니다.</li>
+      <li><strong>결과 카드 PNG · 도전장 링크</strong> — 결과 화면의 버튼으로 1080×1350 결과 카드 이미지를 브라우저 캔버스로 만들어 저장하고, <code>?r=seed-선택5자리</code> 도전장 링크를 복사해 친구에게 같은 5문제를 보냅니다. 링크를 연 사람은 같은 문제·같은 선택지 순서로 겨루고, 친구 점수와 내 점수를 나란히 봅니다.</li>
+      <li><strong>외부 데이터·기능 연결</strong> — 결과 화면은 위키백과 REST API(<code>ko.wikipedia.org</code>)에서 정답 이름의 문서 요약과 대표 이미지를 불러오고(문서가 없으면 검색 링크로 대체), Google·네이버 검색과 음식·외식 주제는 네이버 지도 검색으로 이어집니다. 다음 주 새 문제는 RFC 5545 <code>.ics</code> 일정 파일로 내려받아 폰 캘린더에 넣습니다.</li>
+      <li><strong>질문마다 개별 주소</strong> — 질문 {{ flip.total }}개는 각각 <code>/q/{질문-slug}/</code> 정적 페이지가 있고, 주제 <code>/c/{key}/</code>, 브랜드 <code>/b/{slug}/</code>, 데이터 발견 <code>/insights/</code> 페이지도 따로 열립니다. <code>?q=질문-slug</code>는 그 질문을 1라운드로 시작하고, <code>?c=카테고리-key</code>는 그 주제 질문으로 시작합니다.</li>
     </ol>
   </section>
 
@@ -27,15 +28,15 @@
     <h2>데이터는 어디서 오나요</h2>
     <p>모든 순위·점수·이동·질문·답변 집계는 <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a>의 공개 API v2(<code>https://www.genrank.com/api/v2</code>)에서 받습니다. 호출 코드는 저장소 최상위 <a href="{{ repo }}/blob/main/genrank_api.py" rel="noopener"><code>genrank_api.py</code></a> 한 곳에 있고(<code>requests</code>, <code>Authorization: Bearer $GENRANK_API_KEY</code>), <code>scripts/fetch_data.py</code> 가 이를 불러 스냅샷을 만듭니다. 이 사이트는 <strong>{{ week.start }} 주차</strong>(방법론 v{{ week.methodology }}) 응답을 저장해 두고 화면에 보여 줍니다.</p>
     <ul class="api-list">
-      <li><code>GET /categories/{{ '{key}' }}/rankings?language=ko&amp;limit=10</code> — 이번 주 순위 1~10위와 지난주 순위 (공식 1위)</li>
+      <li><code>GET /categories/{{ '{key}' }}/rankings?language=ko&amp;limit=10</code> — 이번 주 순위 1~10위와 지난주 순위 (공식 1위 = 게임 선택지의 한 후보)</li>
       <li><code>GET /categories/{{ '{key}' }}/history?language=ko&amp;weeks=8&amp;top=10</code> — 최근 8주 1위와 주별 순위</li>
       <li><code>GET /categories/{{ '{key}' }}/matrix?language=ko&amp;limit=10</code> — “AI 6곳 중 몇 곳의 답변에 언급됐나”와 만장일치·의견 갈림 계산</li>
       <li><code>GET /categories/{{ '{key}' }}/questions?language=ko&amp;limit=8</code> — 이 카테고리가 AI 6곳에 묻는 질문</li>
-      <li><code>GET /questions/{{ '{slug}' }}/results?language=ko</code> — 질문별 최근 4주 답변 등장 횟수와 모델별 1순위 추천(<code>model_picks</code>)</li>
+      <li><code>GET /questions/{{ '{slug}' }}/results?language=ko</code> — 질문별 최근 4주 답변 등장 횟수와 모델별 1순위 추천(<code>model_picks</code>) → 게임의 AI 1순위·모델별 궁합</li>
       <li><code>GET /models?language=ko</code> · <code>GET /runs?language=ko&amp;weeks=1</code> — AI 6곳 패널과 주간 측정 상태</li>
     </ul>
     <p><code>genrank_api.py</code> 는 응답을 <code>data/raw/</code> 에 캐시하고, 분당 한도 안에서 호출하며, 타임아웃·네트워크 오류·HTTP 429/5xx 에는 지수 백오프로 재시도(Retry-After 존중)하고, 401/403 은 키 오류로 명확히 알리고, 빈 응답은 오류로 처리합니다. 스냅샷은 <code>write_snapshot()</code> 으로 원자적으로 저장하고 <code>read_snapshot()</code> 으로 비어 있지 않은지 검사합니다.</p>
-    <p>API 키는 실행하는 사람의 환경변수에만 있고 저장소와 화면 어디에도 드러나지 않습니다. 주 1회 자동 빌드(<code>scripts/weekly_update.py</code>)가 새 에디션(일요일 00:00 KST 시작)을 읽어 스냅샷과 <code>docs/</code>를 다시 만들고, 그사이에는 저장한 응답(<code>data/snapshot.json</code>, <code>docs/data/week.json</code>)으로 응답합니다. 페이지를 열면 브라우저가 <code>data/week.json</code>을 다시 읽어 더 새 주차가 있으면 카드를 갈아 끼우고, 실패하면 저장된 스냅샷으로 계속 보여 줍니다.</p>
+    <p>API 키는 실행하는 사람의 환경변수에만 있고 저장소와 화면 어디에도 드러나지 않습니다. 주 1회 자동 빌드(<code>scripts/weekly_update.py</code>)가 새 에디션(일요일 00:00 KST 시작)을 읽어 스냅샷과 <code>docs/</code>를 다시 만들고, 그사이에는 저장한 응답(<code>data/snapshot.json</code>, <code>docs/data/week.json</code>)으로 응답합니다. 페이지를 열면 브라우저가 <code>data/week.json</code>을 다시 읽어 더 새 주차가 있으면 문제를 갈아 끼우고, 실패하면 저장된 스냅샷으로 계속 게임합니다.</p>
   </section>
 
   <section>
@@ -43,31 +44,39 @@
     <ul class="fact-list">
       <li><strong>공식 1위</strong> — 이번 주 <code>rankings</code> 응답 1위. 점수는 같은 주·같은 카테고리 안에서만 비교합니다.</li>
       <li><strong>AI 1순위</strong> — 질문 결과 <code>model_picks[].picks[0]</code>. 모델마다 가장 먼저 꼽은 이름이고, 1순위를 꼽지 않은 모델은 분모에서 뺍니다(그래서 “AI 5곳 중”처럼 적을 때가 있습니다).</li>
-      <li><strong>뒤집힘</strong> — 공식 1위가 아닌 다른 이름이 1순위 표의 절반 이상을 가져간 질문. {{ flip.total }}개 중 {{ flip.majority_other|length }}개입니다.</li>
-      <li><strong>공식 1위 0표</strong> — 그 질문에 1순위를 꼽은 AI 어느 곳도 공식 1위를 1순위로 꼽지 않은 질문. {{ flip.total }}개 중 {{ flip.top1_absent }}개({{ flip.top1_absent_pct }}%)입니다.</li>
+      <li><strong>게임 정답</strong> — 선택지 중 AI 1순위 표를 가장 많이 받은 이름. 공식 1위가 AI 6곳의 1순위 0표인 질문이 {{ flip.total }}개 중 {{ flip.top1_absent }}개({{ flip.top1_absent_pct }}%)입니다.</li>
+      <li><strong>모델 궁합</strong> — 5라운드에서 내 선택과 그 모델의 1순위가 같은 횟수 ÷ 그 모델이 1순위를 꼽은 라운드 수. 동률이면 동률이라고 표시합니다.</li>
       <li><strong>이동(▲▼)</strong> — 이번 주 순위 − 지난주 순위. 지난주에 없던 이름은 “신규”입니다.</li>
-      <li><strong>AI 6곳 중 N곳</strong> — 최근 4주 카테고리 답변에서 이 이름이 한 번 이상 나온 AI 서비스 수(매트릭스 응답).</li>
-      <li><strong>N주 연속 1위</strong> — 남아 있는 주간 에디션 중 최신 주부터 이어지는 1위 주 수(히스토리 응답).</li>
-      <li><strong>GenRank.com 원문 링크</strong> — 카드·질문·브랜드·카테고리 데이터 옆에 원문(카테고리 <code>/ko-kr/c/…</code>, 브랜드 <code>/ko-kr/e/…</code>, 질문 <code>/ko-kr/q/…</code>, 에디션 <code>/ko-kr/w/…/c/…</code>)을 답니다.</li>
+      <li><strong>GenRank.com 원문 링크</strong> — 선택지·공개 막대·결과 되짚기·48개 질문 표의 모든 데이터 옆에 원문(카테고리 <code>/ko-kr/c/…</code>, 브랜드 <code>/ko-kr/e/…</code>, 질문 <code>/ko-kr/q/…</code>, 에디션 <code>/ko-kr/w/…/c/…</code>)을 답니다.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>디자인 — 이 서비스를 위해 정한 것</h2>
+    <ul class="fact-list">
+      <li><strong>색 4가지 고체색</strong> — 종이 <code>#f3ecdf</code>, 먹 <code>#1a1713</code>, 주홍 <code>#c63f23</code>, 소나무 <code>#1f4a44</code>. 그라데이션 0개, 보라·파랑 계열 0개, 빛나는 유리 상자 0개, 이모지 아이콘 0개, 왼쪽 색 띠 카드 0개.</li>
+      <li><strong>인라인 핵심 CSS</strong> — 홈 <code>index.html</code>의 <code>&lt;style id="rr-home-style"&gt;</code> 안에 색·타이포·모바일 <code>@media</code> 규칙을 그대로 넣었습니다. 외부 CSS(<code>assets/style.css</code>)를 읽지 않아도 첫 화면 게임과 결과가 그대로 보입니다.</li>
+      <li><strong>휴대폰 우선</strong> — 기본 규칙이 390×844 한 손 조작(선택지 버튼 높이 58px, 터치 영역 44px 이상), <code>@media (min-width: 760px)</code>에서 선택지 2열·넓은 여백, <code>@media (max-width: 380px)</code>에서 작은 화면 보정, <code>prefers-reduced-motion</code>에서 전환 끔.</li>
+      <li><strong>첫 화면</strong> — 소개 문단 없이 1라운드 질문과 선택지 4개가 먼저 나옵니다. 블라인드 예측이 끝나면 그 자리에서 막대·모델 칩·공식 1위가 공개됩니다.</li>
     </ul>
   </section>
 
   <section>
     <h2>빈 결과·느린 응답·오류를 화면에서 알립니다</h2>
     <ul class="fact-list">
-      <li><strong>느린 응답</strong> — 페이지를 열고 최신 스냅샷(<code>data/week.json</code>) 확인이 1.2초를 넘기면 “응답이 느립니다. 저장된 스냅샷으로 먼저 보여드리고 있어요” 안내를 띄우고, 카드는 저장된 데이터로 즉시 쓸 수 있습니다.</li>
+      <li><strong>느린 응답</strong> — 페이지를 열고 최신 스냅샷(<code>data/week.json</code>) 확인이 1.2초를 넘기면 “응답이 느립니다. 저장된 스냅샷으로 먼저 보여드리고 있어요” 안내를 띄우고, 게임은 저장된 데이터로 즉시 할 수 있습니다.</li>
       <li><strong>API·네트워크 오류</strong> — 응답이 6초 안에 오지 않거나 HTTP 오류·JSON 오류가 나면 오류 패널과 <strong>다시 시도</strong> 버튼을 보여 줍니다. 화면은 저장된 스냅샷으로 그대로 동작합니다.</li>
-      <li><strong>빈 결과</strong> — 질문 카드가 0장이거나 필수 필드가 빠진 응답은 빈 결과로 처리해 “이번 주 질문 카드가 비어 있습니다” 안내와 GenRank.com 링크를 보여 줍니다.</li>
-      <li><strong>오프라인</strong> — 인터넷이 끊기면 오프라인 안내를 띄우고 저장된 카드·기록은 계속 쓸 수 있습니다.</li>
-      <li><strong>모르는 주소 값</strong> — <code>?q=</code>·<code>?c=</code>에 없는 값을 넣으면 안내 배너를 띄우고 오늘의 카드로 시작합니다.</li>
-      <li><strong>JavaScript 없이도</strong> — 오늘의 카드·질문 {{ flip.total }}장 표·16개 주제 1위·원문 링크는 첫 HTML에 그대로 있습니다.</li>
+      <li><strong>빈 결과</strong> — 질문 카드가 0장이거나 필수 필드가 빠진 응답은 빈 결과로 처리해 “이번 주 질문 카드가 비어 있어요” 안내와 GenRank.com 링크를 보여 줍니다.</li>
+      <li><strong>오프라인</strong> — 인터넷이 끊기면 오프라인 안내를 띄우고 저장된 문제로 게임을 계속할 수 있으며, 위키 요약은 검색 링크로 대체합니다.</li>
+      <li><strong>모르는 주소 값</strong> — <code>?q=</code>·<code>?c=</code>·<code>?r=</code>에 없는 값을 넣으면 안내 배너를 띄우고 오늘의 5문제로 시작합니다.</li>
+      <li><strong>JavaScript 없이도</strong> — 1라운드 질문·선택지, 질문 {{ flip.total }}개 표와 개별 주소, 16개 주제 1위, 원문 링크는 첫 HTML에 그대로 있습니다.</li>
     </ul>
   </section>
 
   <section>
     <h2>출처와 만든 것</h2>
     <p class="source-big">출처: <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a></p>
-    <p>AI가 추천한 순위를 품질이나 판매 순위처럼 말하지 않습니다. GenRank.com의 순위는 AI 6곳이 같은 질문에 답한 내용에서 이름이 나온 정도를 점수로 만든 것이고, 질문별 1순위는 그 질문 하나에 대한 답변에서 모델마다 처음 꼽은 이름입니다. 점수는 같은 주·같은 카테고리 안에서만 비교합니다.</p>
+    <p>AI가 추천한 순위를 품질이나 판매 순위처럼 말하지 않습니다. GenRank.com의 순위는 AI 6곳이 같은 질문에 답한 내용에서 이름이 나온 정도를 점수로 만든 것이고, 질문별 1순위는 그 질문 하나에 대한 답변에서 모델마다 처음 꼽은 이름입니다. 점수는 같은 주·같은 카테고리 안에서만 비교합니다. 위키백과 요약·대표 이미지는 한국어 위키백과 REST API에서 실시간으로 읽습니다.</p>
     <p>글꼴은 Noto Sans KR·Noto Serif KR(Google Fonts, SIL OFL)이며, 나머지 코드는 이 저장소의 <a href="{{ repo }}" rel="noopener">GitHub</a>에 MIT 라이선스로 공개돼 있습니다. 이 사이트는 GenRank.com 공모전 개발 트랙 출품작입니다.</p>
   </section>
 </div>

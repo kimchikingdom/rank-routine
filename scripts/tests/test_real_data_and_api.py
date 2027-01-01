@@ -433,13 +433,15 @@ def test_all_genrank_links_use_verified_patterns_only():
 
 def test_home_links_every_data_block_to_genrank_source():
     html = read("index.html")
-    # 카드의 공식 1위·질문·에디션, 48장 표의 AI 1순위·공식 1위·질문
+    # 48개 질문 표의 AI 1순위·공식 1위(이름 엔티티 원문)·질문 원문, 게임 첫 라운드 원문
     assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/e/', html)) >= 90
     assert len(re.findall(r'href="https://www\.genrank\.com/ko-kr/q/', html)) >= 48
-    assert "https://www.genrank.com/ko-kr/c/products-food-coffee" in html
-    assert "https://www.genrank.com/ko-kr/w/2026-53/c/products-food-coffee" in html
+    assert "https://www.genrank.com/ko-kr/c/content-film-korean" in html
+    assert "https://www.genrank.com/ko-kr/w/2026-53/c/content-film-korean" in html
     assert "GenRank.com 질문 원문" in html
-    assert "GenRank ↗" in html
+    # 게임 공개(리빌)와 결과의 원문 링크는 app.js 가 그린다
+    js = read("assets/app.js")
+    assert "GenRank ↗" in js and "GenRank.com 질문 원문" in js and "GenRank.com 원문 ↗" in js
 
 
 def test_category_brand_question_pages_link_genrank_pages():
@@ -465,7 +467,7 @@ def test_home_shows_new_question_flip_findings_with_real_numbers():
     assert "천만 관객 넘은 한국 영화 뭐 있어?" in html and "명량" in html
     assert "역대 최고의 클래식 작곡가는" in html and "바흐" in html
     assert "한국에서 인기 많은 팝 가수 누구야?" in html and "방탄소년단" in html
-    assert "뒤집힘" in html and "질문 카드로 뒤집기" in html
+    assert "뒤집힘" in html and "이 질문으로 게임하기" in html
     # 인사이트 페이지
     ins = read("insights/index.html")
     assert "질문이 1위를 뒤집는다" in ins
@@ -487,17 +489,18 @@ def test_home_shows_new_question_flip_findings_with_real_numbers():
     assert f"{streak['max_streak']}주 연속 1위" in ins
 
 
-def test_frontend_handles_flip_pick_ics_and_all_error_states():
+def test_frontend_handles_game_ics_wiki_and_all_error_states():
     js = read("assets/app.js")
     for needle in [
-        "BEGIN:VCALENDAR", "buildIcs", "downloadIcs", "ics-pick", "copy-question",
-        "flipTo", "nextCardInTopic", "firstStriking", "dateOrdinal", "prefers-reduced-motion",
+        "BEGIN:VCALENDAR", "buildIcs", "downloadIcs", "ics-next", "copy-result", "save-card",
+        "fnv1a", "buildRoundIds", "rotateOptions", "computeResult", "friendScore",
+        "가장 닮은 AI", "가장 다른 AI", "위키백과", "opensearch", "toBlob",
         # 상태: 느린 응답 · 오류 · 빈 결과 · 오프라인 · 모르는 주소 값 · 새 주차
         "응답이 느립니다", "다시 시도", "불러오지 못했어요", "빈 결과", "잘못된 형식",
         "연결되어 있지 않아요", "알아볼 수 없어", "새 주차", "아직 이 사이트에 반영되지 않았습니다",
         "data/week.json", "cache: \"no-store\"", "AbortController", "FETCH_TIMEOUT_MS = 6000",
-        "SLOW_AFTER_MS = 1200", "retry-fetch", "다음 새 순위", "질문 바꿔 뒤집기", "이번 주 내 1위 정하기",
-        "localStorage", "rank-routine:v2",
+        "SLOW_AFTER_MS = 1200", "retry-fetch", "다음 새 순위", "1순위", "5라운드",
+        "localStorage", "rank-routine:v3", "?r=", "도전장",
     ]:
         assert needle in js, needle
     assert js.count("BEGIN:VEVENT") == 1
@@ -509,6 +512,16 @@ def test_frontend_handles_flip_pick_ics_and_all_error_states():
         assert needle in css, needle
     assert "border-left: 4px" not in css  # 왼쪽 색 띠 카드 없음
     assert "linear-gradient" not in css and "radial-gradient" not in css
+    # 홈 인라인 스타일(핵심 CSS)에도 같은 디자인 원칙
+    home = read("index.html")
+    style = home.split('<style id="rr-home-style">', 1)[1].split("</style>", 1)[0]
+    for needle in [".notice-slow", ".notice-warn", ".state-panel", ".opt-btn", ".bar-track",
+                   ".reveal", ".result-sheet", ".aff-row", "@media (min-width: 760px)",
+                   "@media (prefers-reduced-motion: reduce)", "@media (max-width: 380px)",
+                   "--paper:", "--accent:", "--pine:"]:
+        assert needle in style, needle
+    assert "linear-gradient" not in style and "radial-gradient" not in style
+    assert "border-left: 4px" not in style
 
 
 def test_about_page_documents_api_module_endpoints_and_states():
@@ -532,6 +545,8 @@ def test_readme_top_has_genrank_api_link_endpoints_and_screenshots():
         assert endpoint in head, endpoint
     assert "screenshots/" in head
     for name in ["home-mobile-390x844.png", "home-desktop-1280x720.png",
+                 "reveal-mobile-390x844.png", "result-mobile-390x844.png",
+                 "result-desktop-1280x720.png", "result-card-1080x1350.png",
                  "category-mobile-390x844.png", "category-desktop-1280x720.png",
                  "insights-desktop-1280x720.png", "insights-mobile-390x844.png"]:
         assert name in readme
@@ -550,7 +565,8 @@ def test_screenshots_exist_and_are_png():
     assert shots.is_dir()
     names = {p.name for p in shots.glob("*.png")}
     for required in ["home-mobile-390x844.png", "home-desktop-1280x720.png",
-                     "flip-mobile-390x844.png",
+                     "reveal-mobile-390x844.png", "result-mobile-390x844.png",
+                     "result-desktop-1280x720.png", "result-card-1080x1350.png",
                      "category-mobile-390x844.png", "category-desktop-1280x720.png",
                      "insights-desktop-1280x720.png", "insights-mobile-390x844.png"]:
         assert required in names, required
@@ -563,8 +579,12 @@ def test_no_internal_names_in_readme_or_meta():
     readme = (ROOT / "README.md").read_text(encoding="utf-8").lower()
     for banned in ["claude", "anthropic", "gemini", "pickle"]:
         assert banned not in readme, banned
-    # 화면 메타(타이틀·설명)에도 내부 도구 이름이 없다
+    # 화면에는 GenRank.com 이 측정하는 AI 모델 이름(실제 데이터)만 나온다 —
+    # 내부 도구 이름은 그 모델 이름을 지운 뒤에도 남아 있으면 안 된다.
+    model_names = [m["name"].lower() for m in SNAPSHOT["models"]]
     for rel in ["index.html", "insights/index.html", "about/index.html", "categories/index.html"]:
         html = read(rel).lower()
+        for mn in model_names:
+            html = html.replace(mn, "")
         for banned in ["claude", "anthropic", "gemini", "pickle"]:
             assert banned not in html, (rel, banned)

@@ -23,6 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@500;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ root }}assets/style.css?v={{ asset_v }}">
+{% block head %}{% endblock %}
 </head>
 <body data-page="{{ page_kind }}">
 <a class="skip" href="#main">본문으로</a>
@@ -42,7 +43,8 @@
     </a>
     <p class="week-stamp"><span class="stamp-edition">{{ week.edition }} 주차</span><span class="stamp-dates">{{ week.md_range }} · GenRank.com</span></p>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="{{ root }}">질문 뒤집기</a>
+      <a href="{{ root }}">AI 눈치 게임</a>
+      <a href="{{ root }}#question-pages">질문 48개</a>
       <a href="{{ root }}categories/">16가지 주제</a>
       <a href="{{ root }}insights/">데이터 발견</a>
       <a href="{{ root }}about/">소개</a>
@@ -62,6 +64,7 @@
     </div>
     <nav class="footer-nav" aria-label="바닥글 메뉴">
       <a href="{{ root }}about/">소개와 API</a>
+      <a href="{{ root }}#question-pages">질문 48개 주소</a>
       <a href="{{ root }}categories/">16가지 주제</a>
       <a href="{{ root }}insights/">데이터 발견</a>
       <a href="{{ repo }}" rel="noopener">GitHub</a>

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">질문 뒤집기</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><span>{{ card.cat_name }}</span></nav>
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">AI 눈치 게임</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><span>{{ card.cat_name }}</span></nav>
 
   <section class="page-head cat-head">
     <p class="kicker">{{ card.cat_name }} · GenRank.com {{ week.edition }} 주차</p>
     <h1 class="page-title">{{ card.cat_name }}</h1>
     <p class="lede">GenRank.com {{ card.cat_name }} {{ card.week_start }} 주차 순위 1~10위입니다. 이번 주 1위는 <a href="{{ card.top1_path }}">{{ card.top1 }}</a>, {{ card.top1_note }}. 이 주제의 실제 질문 {{ flip_cards|length }}개 중 {{ flip_absent }}개에서 공식 1위 <strong>{{ card.top1 }}</strong>는 AI 6곳의 1순위 0표였습니다.</p>
     <div class="cta-row">
-      <a class="btn" href="{{ root }}?c={{ card.category }}">이 주제로 질문 카드 뒤집기</a>
+      <a class="btn" href="{{ root }}?c={{ card.category }}">이 주제로 AI 눈치 게임 하기</a>
       <a class="btn btn-ghost" href="{{ card.genrank_url }}" rel="noopener">GenRank.com에서 {{ card.cat_name }} 순위 보기</a>
     </div>
   </section>
@@ -42,7 +42,7 @@
           {% endif %}
           {% if c.missing %} <span class="fine">(6곳 중 {{ c.answered }}곳 응답)</span>{% endif %}
         </p>
-        <p class="proof-src"><a href="{{ c.flip_url }}">홈에서 이 질문 카드로 뒤집기 →</a> · <a href="{{ c.q_path }}">질문 페이지</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a></p>
+        <p class="proof-src"><a href="{{ c.flip_url }}">이 질문으로 눈치 게임 하기 →</a> · <a href="{{ c.q_path }}">질문 페이지</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a></p>
       </article>
       {% endfor %}
     </div>

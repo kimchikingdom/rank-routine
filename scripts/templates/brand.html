@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="wrap">
-  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">질문 뒤집기</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><span>{{ brand.name }}</span></nav>
+  <nav class="crumbs" aria-label="위치"><a href="{{ root }}">AI 눈치 게임</a><span aria-hidden="true"> / </span><a href="{{ root }}categories/">16가지 주제</a><span aria-hidden="true"> / </span><span>{{ brand.name }}</span></nav>
 
   <section class="page-head">
     <p class="kicker">브랜드 · {% for a in brand.appearances %}{{ a.cat_name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
@@ -39,7 +39,7 @@
         <tbody><tr><th scope="row">순위</th>{% for h in a.history %}<td{% if h.is_latest %} class="is-latest"{% endif %}>{% if h.rank %}{{ h.rank }}위{% else %}–{% endif %}</td>{% endfor %}</tr></tbody>
       </table>
     </div>
-    <p class="fine">이 이름이 이번 주 질문들의 1순위 추천에 몇 곳이나 올랐는지는 <a href="{{ a.cat_path }}">{{ a.cat_name }} 질문 뒤집기</a>에서 볼 수 있습니다.</p>
+    <p class="fine">이 이름이 이번 주 질문들의 1순위 추천에 몇 곳이나 올랐는지는 <a href="{{ a.cat_path }}">{{ a.cat_name }} 질문 데이터</a>에서 볼 수 있습니다.</p>
   </section>
   {% endfor %}
 

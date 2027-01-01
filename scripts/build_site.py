@@ -66,6 +66,9 @@ class Site:
 
         # 질문 뒤집기 — 48개 질문 카드 (공식 1위 vs AI 6곳 1순위).
         self.flip = derive.question_flips(self.categories)
+        # AI 눈치 게임 — 48개 질문의 모델별 1순위·선택지.
+        self.game_q = derive.game_question_cards(self.categories)
+        self.models = snapshot.get("models") or []
         self.today_flip = derive.daily_flip_card(self.flip["cards"], self.today_kst)
         self.next_edition = (date.fromisoformat(self.week_start) + timedelta(days=7)).isoformat()
 
@@ -402,6 +405,100 @@ class Site:
             "editionUrl": c["edition_url"],
         }
 
+    # ── AI 눈치 게임 (5라운드 블라인드 예측) ─────────────────────────
+    def game_card_payload(self, c: dict[str, Any], no: int, root: str = "") -> dict[str, Any]:
+        """게임 카드 한 장 — 모델별 1순위(modelPicks)와 선택지(options) 포함."""
+        key = c["key"]
+        slug = c["slug"]
+        cat = self.categories[key]
+        top1 = c["top1"]
+        answered = c["answered"] or 0
+        tally = []
+        for t in c["tally"]:
+            tally.append(
+                {
+                    "name": t["name"],
+                    "slug": t.get("slug"),
+                    "votes": t["votes"],
+                    "pct": round(100 * t["votes"] / answered) if answered else 0,
+                    "isTop1": bool(top1.get("name")) and t["name"] == top1["name"],
+                    "genrank_url": derive.genrank_entity_url(t["slug"]) if t.get("slug") else None,
+                    "path": f"{root}b/{qslug(t['slug'])}/" if t.get("slug") in self.entities else None,
+                }
+            )
+        models_by_name: dict[str, list[str]] = {}
+        model_picks = []
+        for p in c["model_picks"]:
+            models_by_name.setdefault(p["name"], []).append(p["model"])
+            model_picks.append(
+                {
+                    "model": p["model"],
+                    "name": p["name"],
+                    "slug": p.get("slug"),
+                    "url": derive.genrank_entity_url(p["slug"]) if p.get("slug") else None,
+                }
+            )
+        options = []
+        for o in c["options"]:
+            options.append(
+                {
+                    "name": o["name"],
+                    "slug": o.get("slug"),
+                    "votes": o["votes"],
+                    "pct": o["pct"],
+                    "isOfficial": o["isOfficial"],
+                    "url": derive.genrank_entity_url(o["slug"]) if o.get("slug") else None,
+                    "path": f"{root}b/{qslug(o['slug'])}/" if o.get("slug") in self.entities else None,
+                    "models": models_by_name.get(o["name"], []),
+                }
+            )
+        top1_mv = derive.move(top1.get("rank"), top1.get("previous_rank"))
+        if derive.is_first_edition(cat):
+            top1_mv = {"kind": "none", "delta": 0, "text": "첫 측정"}
+        return {
+            "id": slug,
+            "no": no,
+            "key": key,
+            "cat": c["category_name"],
+            "short": (self.slot_by_id.get(cat.get("slot"), {}) or {}).get("short") or c["category_name"],
+            "q": c["text"],
+            "week": c["week_start"],
+            "top1": {
+                "name": top1["name"],
+                "slug": top1["slug"],
+                "rank": top1["rank"],
+                "score": top1["score"],
+                "move": top1_mv["text"],
+                "moveKind": top1_mv["kind"],
+                "path": f"{root}b/{qslug(top1['slug'])}/" if top1.get("slug") in self.entities else None,
+                "url": derive.genrank_entity_url(top1["slug"]) if top1.get("slug") else None,
+            },
+            "tally": tally,
+            "options": options,
+            "modelPicks": model_picks,
+            "answered": answered,
+            "missing": c["missing"],
+            "distinct": c["distinct"],
+            "topPick": c["top_pick"],
+            "topPickUrl": derive.genrank_entity_url(c["tally"][0]["slug"]) if c["tally"] and c["tally"][0].get("slug") else None,
+            "topVotes": c["top_votes"],
+            "top1Votes": c["top1_votes"],
+            "flags": {
+                "absent": c["top1_absent"],
+                "majorityOther": c["majority_other"],
+                "unanimous": c["unanimous"],
+                "allDiff": c["all_different"],
+            },
+            "qPath": f"{root}q/{qslug(slug)}/",
+            "qUrl": derive.genrank_question_url(slug),
+            "catPath": f"{root}c/{key}/",
+            "catUrl": derive.genrank_category_url(key),
+            "editionUrl": derive.genrank_category_url(key, self.edition),
+        }
+
+    def game_payload_cards(self, root: str = "") -> list[dict[str, Any]]:
+        return [self.game_card_payload(c, i + 1, root) for i, c in enumerate(self.game_q)]
+
     def flip_context(self, root: str = "") -> dict[str, Any]:
         """질문 뒤집기 카드·통계·대표 예시 (홈·인사이트·소개에서 함께 쓴다)."""
         cards = [self.enrich_flip(c, root) for c in self.flip["cards"]]
@@ -475,8 +572,29 @@ class Site:
                 }
             )
 
+        game_cards = self.game_payload_cards(root)
+        seed = derive.daily_seed(self.today_kst)
+        # 게임 문제 pool: AI 1순위가 3곳 이상으로 뚜렷한 질문(공개가 강렬한 문제) —
+        # 주제가 5개 미만이면 전체 48개로 넓힌다.
+        pool = [(c["id"], c["key"]) for c in game_cards if c["topVotes"] >= 3]
+        if len({k for _, k in pool}) < 5:
+            pool = [(c["id"], c["key"]) for c in game_cards]
+        round_ids = derive.game_rounds(pool, seed)
+        by_id = {c["id"]: c for c in game_cards}
+        initial_card = by_id.get(round_ids[0]) if round_ids else None
+        initial_options = derive.rotate_options(initial_card["options"], seed, initial_card["id"]) if initial_card else []
+        initial = {
+            "seed": seed,
+            "index": 0,
+            "total": len(round_ids) if round_ids else 5,
+            "card": initial_card,
+            "options": initial_options,
+            "roundIds": round_ids,
+        }
+        models_meta = [{"name": m.get("name")} for m in self.models]
+
         payload = {
-            "schema": 2,
+            "schema": 3,
             "week": {
                 "start": self.week_start,
                 "end": self.dates[-1]["iso"],
@@ -489,7 +607,10 @@ class Site:
             "siteUrl": config.SITE_BASE + "/",
             "dataUrl": "data/week.json",
             "labels": derive.WEEKDAY_KO,
-            "cards": [self.card_payload(c) for c in flip["cards"]],
+            "models": models_meta,
+            "roundsTotal": len(round_ids) if round_ids else 5,
+            "daily": {"date": self.today_kst.isoformat(), "seed": seed, "roundIds": round_ids},
+            "cards": game_cards,
             "topics": [
                 {
                     "key": c["category"],
@@ -503,7 +624,7 @@ class Site:
             ],
         }
         week_json = {
-            "schema": 2,
+            "schema": 3,
             "week_start": self.week_start,
             "edition": self.edition,
             "methodology": self.methodology,
@@ -517,6 +638,9 @@ class Site:
                 "unanimous_other": len(flip["unanimous_other"]),
                 "all_different": len(flip["all_different"]),
             },
+            "models": models_meta,
+            "roundsTotal": payload["roundsTotal"],
+            "daily": payload["daily"],
             "topics": payload["topics"],
             "cards": payload["cards"],
         }
@@ -527,10 +651,11 @@ class Site:
             "questions": flip["total"],
             "absent": flip["top1_absent"],
         }
+        inline_css = (ASSET_SRC / "home.css").read_text(encoding="utf-8") if (ASSET_SRC / "home.css").exists() else ""
         ctx = self.base_ctx(
             "",
-            title="랭크 루틴 — 질문 한 줄로 AI 6곳의 1위가 뒤집힌다",
-            description="GenRank.com이 AI 6곳에 실제로 묻는 질문을 뒤집어 보는 1분 카드. 질문 48개 중 32개에서 이번 주 1위는 AI 6곳 어느 곳의 1순위도 아니었습니다. 이번 주 내 1위를 정하고 알림(.ics)으로 남기세요.",
+            title="랭크 루틴 — AI 6곳 눈치 게임 (5라운드 블라인드 예측)",
+            description="GenRank.com이 AI 6곳에 실제로 묻는 질문 48개로 만든 5라운드 블라인드 예측 게임. 내가 먼저 1순위를 찍으면 AI 6곳의 실제 1순위 분포와 공식 1위가 공개됩니다. 나와 가장 닮은 AI 모델 진단, 결과 카드 PNG, 친구 도전장 링크.",
             og="og/home.png",
             page_kind="home",
         )
@@ -542,6 +667,10 @@ class Site:
             insights=insights,
             stats=stats,
             today_iso=self.today_kst.isoformat(),
+            initial=initial,
+            inline_css=inline_css,
+            game_cards=game_cards,
+            models=models_meta,
             rr_data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
             week_json=json.dumps(week_json, ensure_ascii=False, separators=(",", ":")),
             today_long=f"{self.today_kst.month}월 {self.today_kst.day}일 {derive.WEEKDAY_KO[self.today_index]}요일"
@@ -995,9 +1124,9 @@ class Site:
         img.save(p, "PNG", optimize=True)
 
     def og_home(self) -> None:
-        self.og_base("og/home.png", eyebrow="질문 한 줄 바꿈으로",
-                     title="AI 6곳의 1위가\n뒤집힙니다",
-                     subtitle=f"질문 {self.flip['total']}개 중 {self.flip['top1_absent']}개에서 공식 1위는 1순위 0표 · 랭크 루틴")
+        self.og_base("og/home.png", eyebrow="5라운드 블라인드 예측",
+                     title="AI 6곳은\n누구 편일까?",
+                     subtitle=f"질문 {self.flip['total']}개 중 {self.flip['top1_absent']}개에서 공식 1위는 AI 1순위 0표 · 랭크 루틴")
 
     def og_simple(self, rel: str, title: str, subtitle: str, eyebrow: str) -> None:
         self.og_base(rel, eyebrow=eyebrow, title=title, subtitle=subtitle)

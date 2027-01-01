@@ -1,95 +1,60 @@
 {% extends "base.html" %}
+{% block head %}
+<!--
+  랭크 루틴 — AI 6곳 눈치 게임 (홈)
+  · 첫 화면: 설명 문단 없이 바로 1라운드 질문과 선택지 4개(모바일 390×844 기준 버튼 높이 58px).
+  · 핵심 스타일은 아래 <style> 에 그대로 들어 있다(외부 CSS 없이도 색·타이포·모바일 배치 동작).
+  · 모바일 우선: 기본 = 390×844 한 손 조작, @media (min-width: 760px) 에서 선택지 2열·넓은 여백.
+  · 폰트: 제목 Noto Serif KR, 본문 Noto Sans KR, 숫자 고정폭. 색: 종이 #f3ecdf · 먹 #1a1713 · 주홍 #c63f23 · 소나무 #1f4a44.
+  · 흐름: 1라운드 선택 → 즉시 AI 6곳 분포·공식 1위 공개 → 5라운드 → 결과(모델 궁합·편향·PNG·도전장·.ics·위키).
+-->
+<style id="rr-home-style">
+{{ inline_css|safe }}
+</style>
+{% endblock %}
 {% block content %}
 <div class="wrap">
-  <div class="top-grid">
-  <section class="hero hero-flip">
-    <p class="kicker">{{ week.edition }} 주차 · {{ week.md_range }} · 매주 일요일 00:00(KST) 새 측정</p>
-    <h1 class="hero-title">질문 한 줄 바꾸면,<br>AI 6곳의 1위가 뒤집힙니다.</h1>
-    <p class="lede">GenRank.com이 AI 6곳에 실제로 묻는 질문을 하나씩 뒤집어 보며, 이번 주 1위와 내 선택을 정하는 1분 카드입니다.</p>
-    <p class="when-who"><strong>여는 순간</strong> 금요일 밤 11시, 주말에 뭘 먹거나 볼지 AI에게 묻기 직전 · <strong>쓰는 사람</strong> 뻔한 1위만 돌아와 지친 사람</p>
-    <p class="hero-meta"><a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a> <strong>{{ week.edition }} 주차</strong> · {{ week.md_range }} · 다음 새 순위 <strong id="next-edition">일요일 00:00(KST)</strong> · <a href="{{ root }}flip-week.ics">질문 7장 .ics</a></p>
-  </section>
 
-  <section class="flip-stage" id="flip" aria-labelledby="flip-heading">
-    <h2 class="sr-only" id="flip-heading">오늘의 질문 뒤집기 카드</h2>
-    <div class="topic-chips" id="topic-chips" role="group" aria-label="주제 고르기">
-      {% for t in top1_list %}
-      <button class="topic-chip{% if today_card and t.key == today_card.key %} is-on{% endif %}" type="button" data-action="topic" data-key="{{ t.key }}" aria-pressed="{{ 'true' if today_card and t.key == today_card.key else 'false' }}">{{ t.short }}</button>
-      {% endfor %}
+  <section class="game-shell" id="play" aria-labelledby="game-title">
+    <div class="game-bar">
+      <p class="game-kicker">AI 6곳 눈치 게임 · 5라운드 블라인드</p>
+      <div class="game-tools">
+        <span class="round-count" id="round-count"><b>1</b> / {{ initial.total }}</span>
+        <button class="icon-btn" type="button" id="sound-toggle" data-action="sound" aria-pressed="true" aria-label="효과음 켜기/끄기">소리</button>
+      </div>
     </div>
+    <ol class="progress-track" id="progress-track" aria-label="라운드 진행">
+      {% for i in range(initial.total) %}<li class="progress-seg{% if loop.first %} is-now{% endif %}" data-seg="{{ loop.index0 }}"></li>{% endfor %}
+    </ol>
+    <h1 class="game-title" id="game-title">AI 6곳은 뭘 1순위로 꼽았을까?</h1>
     <p class="live-status" id="live-status" role="status" aria-live="polite">저장된 스냅샷({{ week.edition }} 주차)으로 표시 중</p>
     <div class="state-panel" id="state-panel" hidden></div>
 
-    {% if today_card %}
-    <article class="flip-card" id="flip-card" data-card-id="{{ today_card.slug }}" data-key="{{ today_card.key }}">
-      <header class="card-head">
-        <p class="card-tags"><span class="topic-tag">{{ today_card.short }}</span><span class="card-serial mono">질문 카드 {{ today_card.no }} / {{ flip.total }} · {{ week.edition }} 주차</span></p>
-        <p class="card-official"><span class="official-label">GenRank.com 이번 주 1위</span>{% if today_card.top1.path %}<a class="official-name" href="{{ today_card.top1.path }}">{{ today_card.top1.name }}</a>{% else %}<span class="official-name">{{ today_card.top1.name }}</span>{% endif %}<span class="official-score">{{ '%.1f'|format(today_card.top1.score) }}점</span><span class="move move-{{ today_card.top1.move.kind }}">{{ today_card.top1.move.text }}</span>{% if today_card.top1.genrank_url %} <a class="src-mini" href="{{ today_card.top1.genrank_url }}" rel="noopener" aria-label="{{ today_card.top1.name }} GenRank.com 원문">GenRank ↗</a>{% endif %}</p>
-      </header>
-      <div class="card-body" id="card-body">
-        <p class="card-kicker">이 주제로 AI 6곳이 실제로 받은 질문</p>
-        <p class="card-question" id="card-question">“{{ today_card.text }}”</p>
-        <p class="card-lead">1순위 추천 — AI {{ today_card.answered }}곳 중 <strong>{{ today_card.top_votes }}곳</strong></p>
-        <p class="card-winner" id="card-winner">{{ today_card.top_pick }}</p>
-        <ol class="tally" id="card-tally" aria-label="AI {{ today_card.answered }}곳의 1순위 추천">
-          {% for t in today_card.tally[:3] %}
-          <li class="tally-row{% if t.is_top1 %} is-top1{% endif %}">
-            <span class="tally-name">{% if t.path %}<a href="{{ t.path }}">{{ t.name }}</a>{% elif t.genrank_url %}<a href="{{ t.genrank_url }}" rel="noopener">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}</span>
-            <span class="tally-bar" aria-hidden="true"><i style="width: {{ t.pct }}%"></i></span>
-            <span class="tally-votes">{{ t.votes }}곳</span>
-          </li>
-          {% endfor %}
-        </ol>
-        {% if today_card.rest_names %}<p class="fine card-rest">그 밖에 다른 이름 {{ today_card.rest_names }}개에 {{ today_card.rest_votes }}곳의 1순위 표가 갈렸습니다.</p>{% endif %}
-        <p class="card-clash" id="card-clash">
-          {% if today_card.top1_absent %}
-          정작 GenRank.com 1위 <strong>{{ today_card.top1.name }}</strong>는 AI {{ today_card.answered }}곳 중 <strong>0곳</strong>의 1순위에도 없었습니다.
-          {% else %}
-          GenRank.com 1위 <strong>{{ today_card.top1.name }}</strong>를 1순위로 꼽은 AI는 {{ today_card.answered }}곳 중 <strong>{{ today_card.top1_votes }}곳</strong>입니다.
-          {% endif %}
-        </p>
-        {% if today_card.missing %}<p class="fine card-missing">※ AI 6곳 중 {{ today_card.answered }}곳만 1순위를 꼽았습니다 ({{ today_card.missing }}곳은 1순위 없음).</p>{% endif %}
+    <div id="game" aria-live="polite">
+      {% if initial.card %}
+      <div class="question-block">
+        <p class="q-tag">{% if initial.card.short != initial.card.cat %}{{ initial.card.short }} · {% endif %}{{ initial.card.cat }}</p>
+        <p class="q-text" id="question-text">“{{ initial.card.q }}”</p>
+        <p class="q-prompt">GenRank.com이 AI 6곳에 실제로 물은 질문입니다. AI {{ initial.card.answered }}곳 중 <strong>1순위</strong>로 꼽은 이름은? 내가 먼저 찍어 보세요.</p>
       </div>
-      <footer class="card-foot">
-        <div class="pick-row" id="card-picks" role="group" aria-label="이번 주 내 1위 정하기">
-          <span class="pick-label">이번 주 내 1위 정하기</span>
-          {% for o in today_card.pick_options %}
-          <button class="pick-btn{% if o.is_top1 %} pick-official{% endif %}" type="button" data-action="pick" data-name="{{ o.name }}">{{ o.name }} <span>{% if o.is_top1 %}공식 1위{% else %}{{ o.votes }}곳{% endif %}</span></button>
-          {% endfor %}
-        </div>
-        <div class="card-cta">
-          <button class="btn flip-btn" type="button" data-action="flip">질문 바꿔 뒤집기 <span aria-hidden="true">↻</span></button>
-          <a class="act act-source" href="{{ today_card.q_url }}" rel="noopener">GenRank.com 질문 원문</a>
-        </div>
-        <p class="card-src">출처: GenRank.com · {{ week.start }} 주차 · <a href="{{ today_card.cat_path }}">{{ today_card.category_name }} 순위 1~10</a> · <a href="{{ today_card.edition_url }}" rel="noopener">{{ week.edition }} 에디션</a></p>
-      </footer>
-    </article>
-    {% else %}
-    <div class="state-panel" id="empty-static"><p><strong>이번 주 질문 카드가 비어 있습니다.</strong> 저장된 스냅샷에 질문 결과가 없어 카드를 만들지 못했습니다. <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a>에서 이번 주 순위를 확인할 수 있습니다.</p></div>
-    {% endif %}
-    <noscript><p class="fine">자바스크립트를 켜면 카드 뒤집기·주제 바꾸기·내 1위 저장·알림(.ics)·공유가 동작합니다. 위 카드와 아래 모든 질문·순위는 이 화면 그대로 읽을 수 있습니다.</p></noscript>
+      <ol class="options" id="options" aria-label="1순위라고 생각하는 이름 고르기">
+        {% for o in initial.options %}
+        <li><button class="opt-btn" type="button" data-action="answer" data-idx="{{ loop.index0 }}"><span class="opt-num">{{ loop.index }}</span><span class="opt-name">{{ o.name }}</span><span class="opt-arrow" aria-hidden="true">→</span></button></li>
+        {% endfor %}
+      </ol>
+      <p class="game-foot">{{ week.start }} 주차 · 질문 {{ initial.card.no }} / {{ flip.total }} · <a href="{{ initial.card.qPath }}">이 질문 페이지</a> · <a href="{{ initial.card.qUrl }}" rel="noopener">GenRank.com 질문 원문</a></p>
+      {% else %}
+      <div class="state-panel"><p><strong>이번 주 질문 카드가 비어 있습니다.</strong> 저장된 스냅샷에 질문 결과가 없어 게임을 만들지 못했습니다. <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a>에서 이번 주 순위를 확인할 수 있습니다.</p></div>
+      {% endif %}
+    </div>
+    <noscript><p class="fine">자바스크립트를 켜면 선택 즉시 AI 6곳의 1순위 분포·공식 1위 공개, 5라운드 결과(모델 궁합), 결과 카드 PNG, 친구 도전장, .ics 알림이 동작합니다. 아래 질문 48개·순위는 이 화면 그대로 읽을 수 있습니다.</p></noscript>
   </section>
-  </div>
 
-  <section class="mine" id="mine" aria-labelledby="mine-heading">
-    <header class="sec-head">
-      <div>
-        <h2 id="mine-heading">이번 주 내 카드</h2>
-        <p class="sec-sub">카드에서 이름을 누르면 여기에 내 카드가 저장됩니다. 기록은 이 브라우저(localStorage)에만 남고, 질문 링크를 복사해 친구에게 같은 질문을 보낼 수 있습니다.</p>
-      </div>
-      <p class="progress" id="my-count">아직 0장</p>
-    </header>
-    <div class="my-card" id="my-card" aria-live="polite">
-      <p class="mine-empty">아직 정한 카드가 없어요. 위 질문 카드에서 “이번 주 내 1위 정하기” 이름을 눌러 보세요.</p>
-    </div>
-    <div class="mine-tools">
-      <button class="act" type="button" data-action="copy-question">이 질문 링크 복사</button>
-      <button class="act" type="button" data-action="ics-pick">내 선택 토요일 알림(.ics)</button>
-      <a class="act" href="{{ root }}flip-week.ics">이번 주 질문 7장 .ics</a>
-      <span class="fine" id="share-status" role="status" aria-live="polite"></span>
-    </div>
-    <h3 class="sub-head">내가 뒤집은 카드</h3>
-    <ol class="my-log" id="my-log"><li class="fine">아직 뒤집은 카드가 없습니다. 카드에서 이름을 누르면 날짜·질문·내 선택이 여기에 쌓입니다.</li></ol>
+  <section class="result" id="result" hidden aria-labelledby="result-title"></section>
+
+  <section class="intro-note" id="about-game">
+    <p class="kicker">무엇을 하는 게임인가</p>
+    <p class="lede"><strong>여는 순간</strong> 금요일 밤 11시, 주말에 뭘 먹거나 볼지 AI에게 묻기 직전 · <strong>쓰는 사람</strong> 뻔한 1위만 돌아와 지친 사람. <strong>AI 6곳 눈치 게임</strong>은 GenRank.com이 AI 6곳에 실제로 묻는 질문 {{ flip.total }}개 중 5개를 골라, 내가 먼저 “AI가 1순위로 꼽았을 이름”을 찍는 블라인드 예측 게임입니다. 선택하면 그 자리에서 AI 6곳의 실제 1순위 분포와 GenRank.com 공식 1위가 공개되고, 5라운드 뒤에는 <strong>나와 가장 닮은 AI 모델·가장 다른 AI 모델</strong>과 편향 진단, 결과 카드 PNG가 나옵니다. 질문 {{ flip.total }}개 중 <strong>{{ flip.top1_absent }}개({{ flip.top1_absent_pct }}%)</strong>에서 공식 1위는 AI 6곳 어느 곳의 1순위도 아니었습니다.</p>
   </section>
 
   <section class="proof" id="proof" aria-labelledby="proof-heading">
@@ -97,7 +62,7 @@
       <div>
         <p class="kicker">데이터 발견 ①</p>
         <h2 id="proof-heading">질문 {{ flip.total }}개 중 {{ flip.top1_absent }}개에서, 공식 1위는 AI 6곳의 1순위 0표였습니다</h2>
-        <p class="sec-sub">GenRank.com이 AI 6곳에 실제로 묻는 질문 {{ flip.total }}개(16개 주제 × 3개)의 답변에서 <strong>모델별 1순위 추천</strong>과 그 주제의 <strong>공식 1위</strong>를 나란히 셌습니다. 모든 숫자는 GenRank.com API v2 응답에서 계산했고 원문 링크를 답니다.</p>
+        <p class="sec-sub">GenRank.com이 AI 6곳에 실제로 묻는 질문 {{ flip.total }}개(16개 주제 × 3개)의 답변에서 <strong>모델별 1순위 추천</strong>과 그 주제의 <strong>공식 1위</strong>를 나란히 셌습니다. 게임의 정답도 이 숫자 그대로입니다. 모든 값은 GenRank.com API v2 응답에서 계산했고 원문 링크를 답니다.</p>
       </div>
       <a class="act" href="{{ root }}insights/">전체 발견 보기 →</a>
     </header>
@@ -117,7 +82,7 @@
           <li class="proof-row{% if c.majority_other %} is-flip{% endif %}">
             <p class="proof-q"><a href="{{ c.q_path }}">“{{ c.text }}”</a></p>
             <p class="proof-nums"><span class="proof-pick">AI 1순위 <strong>{{ c.top_pick }}</strong> {{ c.top_votes }}/{{ c.answered }}곳</span><span class="proof-official">공식 1위 {{ c.top1.name }} <strong>{{ c.top1_votes }}/{{ c.answered }}곳</strong></span></p>
-            <p class="proof-src"><a href="{{ c.flip_url }}">이 질문 카드로 뒤집기 →</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a></p>
+            <p class="proof-src"><a href="{{ c.flip_url }}">이 질문으로 게임하기 →</a> · <a href="{{ c.q_path }}">질문 페이지</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a></p>
           </li>
           {% endfor %}
         </ol>
@@ -130,11 +95,31 @@
       <li>
         <a class="insight-name" href="{{ c.q_path }}">“{{ c.text }}”</a>
         <span class="insight-meta">{{ c.short }} · {{ c.answered }}곳 모두 <strong>{{ c.top_pick }}</strong>를 1순위로 · GenRank 1위 {{ c.top1.name }}{% if c.unanimous_other %} (1위는 1순위 0곳){% endif %}</span>
-        <span class="insight-src"><a href="{{ c.flip_url }}">카드로 보기</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a> · <a href="{{ c.edition_url }}" rel="noopener">{{ week.edition }} {{ c.short }} 에디션</a></span>
+        <span class="insight-src"><a href="{{ c.flip_url }}">게임으로 보기</a> · <a href="{{ c.q_url }}" rel="noopener">GenRank.com 질문 원문</a> · <a href="{{ c.edition_url }}" rel="noopener">{{ week.edition }} {{ c.short }} 에디션</a></span>
       </li>
       {% endfor %}
     </ul>
     <p class="insight-note">※ AI 6곳 중 일부가 1순위를 꼽지 않은 질문 {{ flip.cards|selectattr('missing', 'gt', 0)|list|length }}개는 꼽은 곳 수({{ flip.answered_models|join(', ') }}곳)를 분모로 셌습니다.</p>
+  </section>
+
+  <section class="allq" id="question-pages" aria-labelledby="qp-heading">
+    <header class="sec-head">
+      <div>
+        <p class="kicker">질문 48개 · 각각 따로 열리는 주소</p>
+        <h2 id="qp-heading">질문마다 고유 주소 <code>/q/{질문-slug}/</code> 가 있습니다</h2>
+        <p class="sec-sub">아래 {{ flip.total }}개 질문은 모두 독립된 정적 HTML 페이지(<code>/q/질문-slug/index.html</code>)로 생성됩니다. 페이지마다 고유한 <code>&lt;title&gt;</code>·설명·canonical·OG 이미지·구조화 데이터가 있고 sitemap.xml에 들어갑니다. 질문을 열면 그 질문으로 바로 게임을 시작할 수 있습니다.</p>
+      </div>
+    </header>
+    <ol class="q-index-grid">
+      {% for c in flip.cards %}
+      <li>
+        <span class="qi-no mono">{{ '%02d'|format(loop.index) }}</span>
+        <span class="qi-short">{{ c.short }}</span>
+        <a href="{{ c.q_path }}">“{{ c.text }}”</a>
+        <span class="qi-url">/q/{{ c.slug }}/</span>
+      </li>
+      {% endfor %}
+    </ol>
   </section>
 
   <section class="topics" id="topics" aria-labelledby="topics-heading">
@@ -150,7 +135,7 @@
       <li class="topic-row">
         <p class="topic-head"><a class="topic-name" href="{{ t.cat_path }}">{{ t.short }}</a> <span class="topic-cat">{{ t.cat_name }}</span></p>
         <p class="topic-top"><span class="rank-pill">1위</span> <a href="{{ t.top1_path }}">{{ t.top1 }}</a> <span class="topic-score mono">{{ '%.1f'|format(t.score) }}점</span> <span class="move move-{{ t.top1_move.kind }}">{{ t.top1_move.text }}</span></p>
-        <p class="topic-meta">{{ t.top1_note }} · <a href="{{ t.genrank_url }}" rel="noopener">GenRank.com 원문</a>{% if t.flip_cards %} · <a href="{{ t.flip_cards[0].flip_url }}">질문 카드 {{ t.flip_cards|length }}장</a>{% endif %}</p>
+        <p class="topic-meta">{{ t.top1_note }} · <a href="{{ t.genrank_url }}" rel="noopener">GenRank.com 원문</a>{% if t.flip_cards %} · <a href="{{ t.flip_cards[0].flip_url }}">이 주제로 게임하기</a>{% endif %}</p>
       </li>
       {% endfor %}
     </ol>
@@ -159,8 +144,8 @@
   <section class="allq" id="all-questions" aria-labelledby="allq-heading">
     <header class="sec-head">
       <div>
-        <h2 id="allq-heading">질문 {{ flip.total }}장 전부</h2>
-        <p class="sec-sub">이번 주 각 주제에 AI 6곳이 받은 질문과 실제 1순위 추천입니다. “뒤집힘”은 1위가 아닌 다른 이름이 과반 이상 1순위를 받은 질문입니다. 질문을 열면 답변에 많이 나온 이름과 모델별 1순위를 볼 수 있습니다.</p>
+        <h2 id="allq-heading">질문 {{ flip.total }}개 전부 — AI 1순위와 공식 1위</h2>
+        <p class="sec-sub">이번 주 각 주제에 AI 6곳이 받은 질문과 실제 1순위 추천입니다. 게임의 정답표이자 검색엔진이 읽는 정적 데이터입니다. “뒤집힘”은 1위가 아닌 다른 이름이 과반 이상 1순위를 받은 질문입니다.</p>
       </div>
     </header>
     <div class="table-wrap">
@@ -176,7 +161,7 @@
             <td>{{ c.top_votes }} / {{ c.answered }}</td>
             <td>{% if c.top1.genrank_url %}<a href="{{ c.top1.genrank_url }}" rel="noopener">{{ c.top1.name }}</a>{% else %}{{ c.top1.name }}{% endif %}</td>
             <td>{{ c.top1_votes }} / {{ c.answered }}</td>
-            <td><a href="{{ c.q_url }}" rel="noopener">질문</a> · <a href="{{ c.flip_url }}">카드</a></td>
+            <td><a href="{{ c.q_url }}" rel="noopener">질문</a> · <a href="{{ c.flip_url }}">게임</a></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -230,8 +215,9 @@
     <dl>
       <div><dt>공식 1위</dt><dd>카테고리 <code>rankings</code> 응답 1위(이번 주 {{ week.start }} 주차, 방법론 v{{ week.methodology }}).</dd></div>
       <div><dt>AI 1순위</dt><dd>질문 결과 <code>model_picks[].picks[0]</code> — 모델마다 가장 먼저 꼽은 이름. 1순위를 꼽지 않은 모델은 분모에서 뺐습니다.</dd></div>
-      <div><dt>뒤집힘</dt><dd>공식 1위가 아닌 다른 이름이 1순위 표의 절반 이상을 가져간 질문.</dd></div>
-      <div><dt>측정 주</dt><dd>{{ week.start }} 주차 ({{ week.md_range }}) · {{ week.fetched_label }} 수집 · <a href="{{ root }}about/">계산 방법과 API 경로</a></dd></div>
+      <div><dt>게임 정답</dt><dd>선택지 중 AI {{ initial.card.answered if initial.card else 6 }}곳의 1순위 표를 가장 많이 받은 이름이 그 라운드의 AI 다수 정답입니다. 선택지 순서는 seed 해시로 돌린 위치 편향 방지 순서입니다.</dd></div>
+      <div><dt>모델 궁합</dt><dd>5라운드에서 내 선택과 각 AI 모델의 1순위가 같은 횟수 ÷ 그 모델이 1순위를 꼽은 라운드 수. 가장 높은 모델이 “나와 가장 닮은 AI”, 가장 낮은 모델이 “가장 다른 AI”입니다.</dd></div>
+      <div><dt>측정 주</dt><dd>{{ week.start }} 주차 ({{ week.md_range }}) · {{ week.fetched_label }} 수집 · 다음 새 순위 <strong id="next-edition">일요일 00:00(KST)</strong> · <a href="{{ root }}about/">계산 방법과 API 경로</a></dd></div>
       <div><dt>출처</dt><dd>출처: <a href="https://www.genrank.com/ko-kr" rel="noopener">GenRank.com</a> — 모든 값은 GenRank.com API v2 응답에서 계산했습니다.</dd></div>
     </dl>
   </section>

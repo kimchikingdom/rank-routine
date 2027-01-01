@@ -659,3 +659,144 @@ def daily_flip_card(cards: list[dict[str, Any]], today: date) -> dict[str, Any] 
     featured = [c for c in cards if c["majority_other"]]
     pool = featured if featured else cards
     return pool[today.toordinal() % len(pool)]
+
+
+# ── AI 눈치 게임 (5라운드 블라인드 예측) ────────────────────────────────
+# 사용자가 먼저 "AI 6곳이 1순위로 꼽은 이름"을 고르면, 실제 모델별 1순위 분포와
+# GenRank.com 공식 1위를 공개한다. 여기의 선택·순서는 모두 결정적(deterministic)
+# 이라 같은 seed(날짜/공유 링크)면 같은 5문제·같은 선택지 순서가 나온다.
+def fnv1a(text: str) -> int:
+    """FNV-1a 32비트 해시 — 브라우저(app.js fnv1a)와 같은 값."""
+    h = 0x811C9DC5
+    for b in str(text).encode("utf-8"):
+        h ^= b
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def daily_seed(today: date) -> str:
+    """오늘의 데일리 챌린지 seed (YYYYMMDD)."""
+    return today.strftime("%Y%m%d")
+
+
+def game_rounds(
+    card_list: list[tuple[str, str]],
+    seed: str,
+    first_id: str | None = None,
+    limit: int = 5,
+    first_key: str | None = None,
+) -> list[str]:
+    """(id, category_key) 목록에서 같은 seed 로 5문제를 고른다.
+
+    서로 다른 주제에서 한 문제씩 고른다(주제가 겹치지 않게). first_id 가 있으면
+    그 문제를 1라운드로 맨 앞에 둔다(?q=·?c= 딥링크). first_key 는 그 문제의 주제.
+    """
+    order = sorted(card_list, key=lambda ck: (fnv1a(f"{seed}|{ck[0]}"), ck[0]))
+    out: list[str] = []
+    seen: set[str] = set()
+    if first_id:
+        out.append(first_id)
+        if first_key:
+            seen.add(first_key)
+        else:
+            for cid, key in card_list:
+                if cid == first_id:
+                    seen.add(key)
+                    break
+    for cid, key in order:
+        if len(out) >= limit:
+            break
+        if cid in out or key in seen:
+            continue
+        out.append(cid)
+        seen.add(key)
+    return out[:limit]
+
+
+def rotate_options(options: list[Any], seed: str, card_id: str) -> list[Any]:
+    """선택지 순서를 seed+문제 id 해시만큼 왼쪽으로 돌린다 — 정답 위치 편향 방지."""
+    if not options:
+        return options
+    r = fnv1a(f"{seed}|{card_id}") % len(options)
+    return options[r:] + options[:r]
+
+
+def game_question_cards(categories: dict[str, Any]) -> list[dict[str, Any]]:
+    """48개 질문을 게임 카드로 바꾼다 — 모델별 1순위(modelPicks)와 선택지(options).
+
+    선택지는 AI 1순위 득표 상위 3개 + GenRank.com 공식 1위(빠졌으면 추가),
+    3개 미만이면 그 주제 공식 순위 2~4위로 채운다. 모두 스냅샷의 실제 이름이다.
+    """
+    out: list[dict[str, Any]] = []
+    for key, cat in categories.items():
+        rankings = cat.get("rankings") or []
+        row1 = rankings[0] if rankings else None
+        top1_name = row1.get("name") if row1 else None
+        for slug, q in (cat.get("question_results") or {}).items():
+            t = first_pick_tally(q)
+            tally = t["tally"]
+            answered = t["answered"]
+            top_pick = tally[0]["name"] if tally else None
+            top_votes = tally[0]["votes"] if tally else 0
+            top1_votes = next((x["votes"] for x in tally if top1_name and x["name"] == top1_name), 0)
+            model_picks = [
+                {"model": p["model"], "name": p["name"], "slug": p.get("slug")} for p in t["picks"]
+            ]
+            options: list[dict[str, Any]] = []
+            seen: set[str] = set()
+
+            def add_opt(name: str | None, oslug: str | None, votes: int) -> None:
+                if not name or name in seen:
+                    return
+                seen.add(name)
+                options.append(
+                    {
+                        "name": name,
+                        "slug": oslug,
+                        "votes": votes,
+                        "pct": round(100 * votes / answered) if answered else 0,
+                        "isOfficial": bool(top1_name) and name == top1_name,
+                    }
+                )
+
+            for x in tally[:3]:
+                add_opt(x["name"], x.get("slug"), x["votes"])
+            add_opt(top1_name, row1.get("slug") if row1 else None, top1_votes)
+            for r in rankings[1:5]:
+                if len(options) >= 3:
+                    break
+                add_opt(r.get("name"), r.get("slug"), 0)
+            options = options[:4]
+            out.append(
+                {
+                    "key": key,
+                    "category_name": cat.get("name_ko"),
+                    "slot": cat.get("slot"),
+                    "slug": slug,
+                    "text": q.get("text") or "",
+                    "week_start": q.get("week_start") or cat.get("week_start"),
+                    "top1": {
+                        "name": top1_name,
+                        "slug": row1.get("slug") if row1 else None,
+                        "id": row1.get("id") if row1 else None,
+                        "rank": row1.get("rank") if row1 else None,
+                        "score": row1.get("score") if row1 else None,
+                        "previous_rank": row1.get("previous_rank") if row1 else None,
+                    },
+                    "tally": tally,
+                    "model_picks": model_picks,
+                    "options": options,
+                    "answered": answered,
+                    "missing": t["missing"],
+                    "distinct": t["distinct"],
+                    "top_pick": top_pick,
+                    "top_votes": top_votes,
+                    "top1_votes": top1_votes,
+                    "top1_absent": top1_votes == 0,
+                    "top1_plurality": bool(top_pick) and top_pick == top1_name,
+                    "majority_other": bool(top_pick) and top_pick != top1_name and top_votes * 2 >= answered > 0,
+                    "unanimous": answered > 0 and t["distinct"] == 1,
+                    "all_different": answered >= 5 and t["distinct"] == answered,
+                }
+            )
+    return out
