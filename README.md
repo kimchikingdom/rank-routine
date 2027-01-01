@@ -119,7 +119,7 @@ GenRank.com 원문 링크는 실제 페이지에서 확인한 패턴만 씁니�
 - **여백**: 4px 눈금. 본문 좌우 18px(휴대폰) → 28px(760px 이상). 카드 안쪽 14px → 22px.
 - **정보 순서**: 질문(무엇) → 1순위와 공식 1위의 대비(놀라움) → 내 선택(행동) → 근거·원문 링크 → 48장 표(검색 노출).
 - **휴대폰 우선(mobile-first)**: `scripts/assets/style.css`는 390×844 기준 기본 규칙으로 쓰고 `@media (min-width: 760px)`에서 넓은 화면 배치를 더합니다. 주요 버튼 터치 영역 44px, `prefers-reduced-motion`에서 회전 애니메이션을 끕니다. 카드 뒤집기는 CSS `perspective`·`rotateY` 3D 회전(`.flip-card.is-flipping-out/.is-flipping-in`).
-- **실제 화면 캡처**: `screenshots/home-mobile-390x844.png`(780×1688 = 390×844@2x) · `home-desktop-1280x720.png` · `flip-mobile-390x844.png`(질문을 뒤집은 카드) · `category-mobile-390x844.png` · `category-desktop-1280x720.png` · `insights-mobile-390x844.png` · `insights-desktop-1280x720.png` — 배포된 GitHub Pages를 실제로 열어 캡처했습니다.
+- **실제 화면 캡처**: `screenshots/home-mobile-390x844.png`(390×844 실제 화면) · `home-desktop-1280x720.png` · `flip-mobile-390x844.png`(질문을 뒤집은 카드) · `category-mobile-390x844.png` · `category-desktop-1280x720.png` · `insights-mobile-390x844.png` · `insights-desktop-1280x720.png` — 배포된 GitHub Pages를 실제로 열어 캡처했습니다.
 
 ## 개인 기록 · 공유 · 캘린더(.ics)
 
