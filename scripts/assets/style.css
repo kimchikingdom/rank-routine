@@ -539,32 +539,33 @@ a.rank-name:hover { text-decoration: underline; }
   .wordmark .ticks { width: 34px; height: 17px; }
   .stamp-dates { display: none; }
   .week-stamp { font-size: 11px; }
-  .nav { padding: 6px 0 7px; gap: 16px; font-size: 13px; }
+  .nav { padding: 4px 0 5px; gap: 16px; font-size: 13px; }
   .wrap { padding: 0 16px; }
-  .hero { padding: 16px 0 12px; }
-  .kicker { font-size: 11px; margin-bottom: 7px; letter-spacing: 0.08em; }
-  .hero-title { font-size: 1.5rem; line-height: 1.22; margin-bottom: 8px; }
-  .lede { font-size: 13.5px; line-height: 1.5; margin-bottom: 8px; }
-  .when-who { font-size: 11.5px; line-height: 1.45; padding: 6px 8px; margin-bottom: 8px; }
-  .hero-meta { font-size: 11px; line-height: 1.5; }
-  .topic-chips { padding: 0 0 6px; gap: 5px; }
-  .topic-chip { min-height: 32px; padding: 5px 10px; font-size: 12.5px; }
-  .live-status { font-size: 11px; margin-bottom: 5px; }
+  .hero { padding: 12px 0 8px; }
+  .kicker { font-size: 11px; margin-bottom: 6px; letter-spacing: 0.08em; }
+  .hero-title { font-size: 1.48rem; line-height: 1.2; margin-bottom: 6px; }
+  .lede { font-size: 13px; line-height: 1.45; margin-bottom: 6px; }
+  .when-who { font-size: 11px; line-height: 1.4; padding: 5px 8px; margin-bottom: 6px; }
+  .hero-meta { font-size: 10.5px; line-height: 1.4; }
+  .topic-chips { padding: 0 0 5px; gap: 5px; }
+  .topic-chip { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+  .live-status { font-size: 10.5px; margin-bottom: 4px; }
   .flip-card { box-shadow: 4px 4px 0 var(--line-strong); margin-bottom: 10px; }
   .card-head { padding: 9px 12px 7px; }
   .card-tags { margin-bottom: 3px; }
   .card-serial { font-size: 10.5px; }
   .card-official { font-size: 12px; gap: 1px 7px; }
   .official-name { font-size: 14.5px; }
-  .card-body { padding: 10px 12px 8px; }
-  .card-kicker { font-size: 10.5px; margin-bottom: 2px; }
-  .card-question { font-size: 1.28rem; margin-bottom: 6px; }
-  .card-lead { font-size: 12px; }
-  .card-winner { font-size: 1.42rem; margin-bottom: 6px; }
-  .tally { gap: 3px; margin-bottom: 6px; }
-  .tally-row { font-size: 12px; grid-template-columns: minmax(0, 1fr) 76px 32px; gap: 6px; }
-  .card-rest { font-size: 11px; margin-bottom: 5px; }
-  .card-clash { font-size: 12.5px; padding: 7px 8px; margin-bottom: 4px; }
+  .card-body { padding: 8px 12px 7px; }
+  .card-kicker { font-size: 10.5px; margin-bottom: 1px; }
+  .card-question { font-size: 1.24rem; margin-bottom: 4px; }
+  .card-lead { font-size: 11.5px; margin-bottom: 0; }
+  .card-winner { font-size: 1.36rem; margin-bottom: 5px; }
+  .tally { gap: 2px; margin-bottom: 5px; }
+  .tally-row { font-size: 11.5px; grid-template-columns: minmax(0, 1fr) 72px 30px; gap: 6px; }
+  .tally-bar { height: 8px; }
+  .card-rest { font-size: 10.5px; margin-bottom: 4px; }
+  .card-clash { font-size: 12px; padding: 6px 8px; margin-bottom: 3px; }
   .card-missing { font-size: 10.5px; }
   .card-foot { padding: 8px 12px 10px; }
   .pick-row { margin-bottom: 6px; gap: 5px; }
